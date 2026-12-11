@@ -69,43 +69,43 @@
     box-shadow: 0 4px 12px rgba(0,0,0,0.2);
 }
 
-/* Calendario */
-.calendar-card {
-    grid-column: span 2;
+/* Calendar */
+.profile-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.profile-title { grid-column: 1/-1; margin: 8px 0 0; font-size: clamp(28px,4vw,44px); letter-spacing: -.045em; }
+.calendar-card { grid-column: 1/-1; grid-row: 2; min-width: 0; }
+.planner-head,.planner-toolbar,.planner-controls,.planner-key,.planner-view { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.planner-head,.planner-toolbar { justify-content:space-between; gap:12px; }
+.planner-head { margin-bottom:22px; }
+.planner-head h2,.planner-toolbar h3,.planner-agenda h3 { margin:0; letter-spacing:-.03em; }
+.planner-key { gap:14px; font-size:.78rem; }
+.calendar-card .income { --mark:#3bba91; }
+.calendar-card .expense { --mark:#ed7c7c; }
+.calendar-card .debt { --mark:#d9a657; }
+.planner-key span::before,.planner-dots i { content:''; display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--mark); }
+.planner-key span::before { margin-right:6px; }
+.planner-layout { display:grid; grid-template-columns:minmax(0,2fr) minmax(190px,1fr); gap:22px; }
+.planner-toolbar h3 { font-size:1.35rem; }
+.planner-controls button,.planner-view button,#calendar-retry { cursor:pointer; border:1px solid var(--border-color); background:transparent; color:var(--text-primary); border-radius:8px; padding:6px 11px; font:inherit; }
+.planner-weekdays,.planner-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; }
+.planner-weekdays { padding:18px 0 6px; font-size:.74rem; text-align:center; color:var(--text-secondary); }
+.planner-day { appearance:none; cursor:pointer; min-height:48px; padding:6px 0; background:transparent; border:1px solid var(--border-color); color:var(--text-primary); border-radius:8px; font:inherit; font-variant-numeric:tabular-nums; }
+.planner-day:hover,.planner-day[aria-current=date] { border-color:var(--accent-success,#10b981); }
+.planner-day.outside { color:var(--text-secondary); border-color:transparent; }
+.planner-day[aria-pressed=true],.planner-view button[aria-pressed=true] { background:var(--text-primary); color:var(--bg-card); }
+.planner-dots { display:flex; justify-content:center; align-items:center; gap:3px; height:9px; }
+.planner-view { margin-top:12px; font-size:.8rem; }
+.planner-agenda { border-left:1px solid var(--border-color); padding-left:22px; }
+.planner-agenda h3 { font-size:1.15rem; }
+#agenda-list { list-style:none; margin:14px 0; padding:0; }
+#agenda-list li { padding:10px 0; border-top:1px solid var(--border-color); display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 10px; overflow-wrap:anywhere; }
+#agenda-list small { grid-column:1/-1; border-left:3px solid var(--mark); padding-left:6px; color:var(--text-secondary); }
+#calendar-status { color:var(--text-secondary); font-size:.9rem; }
+.salary-status:empty { display:none; }
+@media(max-width:760px) {
+  .planner-layout { grid-template-columns:minmax(0,1fr); }
+  .planner-agenda { padding:16px 0 0; border-left:0; border-top:1px solid var(--border-color); }
+  .planner-day { min-height:42px; }
 }
-
-#calendar {
-    background: var(--bg-card);
-    border-radius: 16px;
-    padding: 16px;
-}
-
-/* FullCalendar overrides */
-.fc {
-    color: var(--text-primary) !important;
-}
-
-.fc .fc-toolbar-title {
-    color: var(--text-primary) !important;
-}
-
-.fc .fc-button-primary {
-    background: var(--accent-info) !important;
-    border-color: var(--accent-info) !important;
-}
-
-.fc .fc-button-primary:hover {
-    background: var(--accent-success) !important;
-}
-
-.fc .fc-daygrid-day-number {
-    color: var(--text-primary) !important;
-}
-
-.fc .fc-col-header-cell-cushion {
-    color: var(--text-primary) !important;
-}
-
 /* Responsive */
 @media (max-width: 768px) {
     .profile-grid {

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -9,9 +9,7 @@
     <link rel="stylesheet" href="css/profile.css">
     <link rel="stylesheet" href="css/components.css">
     <link rel="stylesheet" href="css/themes.css">
-    <!-- FullCalendar para el calendario -->
-    <link href='https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css' rel='stylesheet' />
-    <script src='https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js'></script>
+    <script defer src="/profile-calendar.js"></script>
     <script src="/session.js"></script>
 </head>
 <body class="dashboard-body">
@@ -64,9 +62,10 @@
         </div>
 
         <div class="profile-grid">
+            <h1 class="profile-title">Your profile</h1>
             <!-- Información del Usuario -->
             <div class="card">
-                <h2>👤 User Information</h2>
+                <h2>Account details</h2>
                 <div class="profile-info">
                     <div class="info-row">
                         <span class="info-label">Name:</span>
@@ -76,17 +75,14 @@
                         <span class="info-label">Nickname:</span>
                         <span class="info-value" id="profileNickname">Loading...</span>
                     </div>
-                    <div class="info-row">
-                        <span class="info-label">Member since:</span>
-                        <span class="info-value" id="memberSince">Loading...</span>
-                    </div>
+
                 </div>
                 <button class="btn-secondary" onclick="showChangePasswordModal()" style="margin-top: 20px;">🔒 Change Password</button>
             </div>
 
             <!-- Configuración de Salario Mensual -->
             <div class="card">
-                <h2>💰 Monthly Salary 
+                <h2>Monthly salary 
                     <span class="info-tip" data-tooltip="Set your monthly salary. It will be automatically added as income on the 1st of each month. You can edit or delete these automatic entries anytime.">
                         ⓘ
                     </span>
@@ -100,11 +96,28 @@
                 <button class="btn-secondary" onclick="deleteFutureSalaryIncomes()" style="margin-top: 10px;">🗑️ Delete Future Salary Incomes</button>
             </div>
 
-            <!-- Calendario -->
-            <div class="card calendar-card">
-                <h2>📅 Financial Calendar</h2>
-                <div id="calendar"></div>
-            </div>
+            <section class="card calendar-card" aria-labelledby="calendar-title">
+                <header class="planner-head"><h2 id="calendar-title">Financial calendar</h2>
+                    <div class="planner-key"><span class="income">Income</span><span class="expense">Expense</span><span class="debt">Debt</span></div>
+                </header>
+                <div class="planner-layout">
+                    <div class="planner-main">
+                        <div class="planner-toolbar">
+                            <h3 id="period-title" aria-live="polite"></h3>
+                            <div class="planner-controls"><button id="prev-period" aria-label="Previous period">‹</button><button id="current-period">Today</button><button id="next-period" aria-label="Next period">›</button></div>
+                        </div>
+                        <div class="planner-weekdays" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+                        <div id="planner-days" class="planner-days" role="group" aria-label="Calendar dates"></div>
+                        <div class="planner-view" role="group" aria-label="Calendar view"><button id="month-view" aria-pressed="true">Month</button><button id="week-view" aria-pressed="false">Week</button></div>
+                    </div>
+                    <aside class="planner-agenda" aria-labelledby="agenda-date">
+                        <h3 id="agenda-date"></h3>
+                        <ul id="agenda-list" aria-live="polite"></ul>
+                        <p id="calendar-status" role="status"></p>
+                        <button id="calendar-retry" hidden>Retry</button>
+                    </aside>
+                </div>
+            </section>
         </div>
     </div>
 
@@ -139,8 +152,7 @@
     <script>
         const API_BASE = window.location.origin;
         let currentUser = null;
-        let calendar = null;
-        let allEvents = [];
+
 
         // ============================================
         // COLOR THEME FUNCTIONS
@@ -340,11 +352,10 @@
             document.getElementById('userNameDisplay').textContent = currentUser.name || currentUser.nickname;
             document.getElementById('profileName').textContent = currentUser.name || 'Not set';
             document.getElementById('profileNickname').textContent = currentUser.nickname || currentUser.name || 'User';
-            document.getElementById('memberSince').textContent = new Date().toLocaleDateString();
+
             
             loadMonthlySalary();
-            loadCalendarEvents();
-            initCalendar();
+            initProfileCalendar();
             loadSavedColorTheme();
         });
 
@@ -486,112 +497,7 @@
             }
         }
 
-        // Calendario
-        async function loadCalendarEvents() {
-            try {
-                const [expensesRes, incomesRes, debtsRes] = await Promise.all([
-                    apiFetch(`${API_BASE}/expenses`),
-                    apiFetch(`${API_BASE}/incomes`),
-                    apiFetch(`${API_BASE}/debts`)
-                ]);
-                
-                const expenses = await expensesRes.json();
-                const incomes = await incomesRes.json();
-                const debts = await debtsRes.json();
-                
-                allEvents = [];
-                
-                expenses.forEach(exp => {
-                    if (exp.date) {
-                        allEvents.push({
-                            title: `💸 Expense: $${exp.amount}`,
-                            date: exp.date,
-                            backgroundColor: '#ef4444',
-                            borderColor: '#ef4444',
-                            extendedProps: { type: 'expense', amount: exp.amount, description: exp.description }
-                        });
-                    }
-                });
-                
-                incomes.forEach(inc => {
-                    if (inc.date) {
-                        allEvents.push({
-                            title: `💰 Income: $${inc.amount}`,
-                            date: inc.date,
-                            backgroundColor: '#10b981',
-                            borderColor: '#10b981',
-                            extendedProps: { type: 'income', amount: inc.amount, source: inc.source }
-                        });
-                    }
-                });
-                
-                debts.forEach(debt => {
-                    if (debt.startDate && debt.active) {
-                        allEvents.push({
-                            title: `💳 Debt: ${debt.name}`,
-                            date: debt.startDate,
-                            backgroundColor: '#f59e0b',
-                            borderColor: '#f59e0b',
-                            extendedProps: { type: 'debt', amount: debt.totalAmount, remaining: debt.remainingMonths }
-                        });
-                    }
-                    if (debt.endDate && !debt.active) {
-                        allEvents.push({
-                            title: `✅ Debt Paid: ${debt.name}`,
-                            date: debt.endDate,
-                            backgroundColor: '#6b7280',
-                            borderColor: '#6b7280',
-                            extendedProps: { type: 'debt_paid', name: debt.name }
-                        });
-                    }
-                });
-            } catch (error) {
-                console.error('Error loading calendar events:', error);
-            }
-        }
 
-        function initCalendar() {
-            const calendarEl = document.getElementById('calendar');
-            if (calendarEl) {
-                calendar = new FullCalendar.Calendar(calendarEl, {
-                    initialView: 'dayGridMonth',
-                    headerToolbar: {
-                        left: 'prev,next today',
-                        center: 'title',
-                        right: 'dayGridMonth,dayGridWeek'
-                    },
-                    events: allEvents,
-                    eventClick: function(info) {
-                        const event = info.event;
-                        const props = event.extendedProps;
-                        let message = '';
-                        if (props.type === 'expense') {
-                            message = `Expense: $${props.amount}\nDescription: ${props.description || 'No description'}`;
-                        } else if (props.type === 'income') {
-                            message = `Income: $${props.amount}\nSource: ${props.source || 'Unknown'}`;
-                        } else if (props.type === 'debt') {
-                            message = `Debt: $${props.amount}\nRemaining months: ${props.remaining}`;
-                        } else if (props.type === 'debt_paid') {
-                            message = `Debt "${props.name}" was paid off! 🎉`;
-                        }
-                        alert(message);
-                    },
-                    height: 500,
-                    themeSystem: 'standard'
-                });
-                calendar.render();
-            }
-        }
-
-        async function refreshCalendar() {
-            await loadCalendarEvents();
-            if (calendar) {
-                calendar.removeAllEvents();
-                calendar.addEventSource(allEvents);
-            }
-        }
-
-        setInterval(refreshCalendar, 30000);
     </script>
 </body>
 </html>
