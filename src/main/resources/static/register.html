@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="css/login.css">
     <link rel="stylesheet" href="css/components.css">
     <link rel="stylesheet" href="css/themes.css">
+    <script src="/session.js"></script>
 </head>
 <body class="login-body">
     <div class="particles"></div>
@@ -32,11 +33,7 @@
         <p class="subtitle">Get started with your financial journey</p>
         
         <form id="registerForm" class="auth-form">
-            <div class="input-group">
-                <label>Full Name</label>
-                <input type="text" id="name" placeholder="John Doe" required>
-                <div class="input-border"></div>
-            </div>
+
             
             <div class="input-group">
                 <label>Nickname</label>
@@ -70,7 +67,7 @@
     </div>
 
     <script>
-        const API_BASE = 'http://localhost:8080';
+        const API_BASE = window.location.origin;
         
         
         // ============================================
@@ -110,28 +107,24 @@
         document.getElementById('registerForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             
-            const name = document.getElementById('name').value.trim();
             const nickname = document.getElementById('nickname').value.trim();
             const password = document.getElementById('password').value;
             const confirmPassword = document.getElementById('confirmPassword').value;
             
-            if (!name || !nickname || !password) {
+            if (!nickname || !password) {
                 showColorToast('Please fill in all fields', '#f59e0b');
                 return;
             }
             
-            if (name.length < 3) {
-                showColorToast('Name must be at least 3 characters', '#f59e0b');
-                return;
-            }
+
             
             if (nickname.length < 3) {
                 showColorToast('Nickname must be at least 3 characters', '#f59e0b');
                 return;
             }
             
-            if (password.length < 5) {
-                showColorToast('Password must be at least 5 characters', '#f59e0b');
+            if (password.length < 8) {
+                showColorToast('Password must be at least 8 characters', '#f59e0b');
                 return;
             }
             
@@ -145,18 +138,18 @@
             submitBtn.innerHTML = '<span class="loading-spinner"></span> Creating...';
             submitBtn.disabled = true;
             
-            const user = { name: name, password: password };
+            const user = { name: nickname, password: password };
             
             try {
-                const response = await fetch(`${API_BASE}/users`, {
+                const response = await apiFetch(`${API_BASE}/users`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(user)
                 });
                 
                 if (response.ok) {
-                    const newUser = await response.json();
-                    localStorage.setItem('user', JSON.stringify(newUser));
+                    const session = await signIn(nickname, password);
+                    if (!session.ok) { location.replace('/login.html'); return; }
                     showColorToast('Account created successfully! 🎉', '#10b981');
                     setTimeout(() => {
                         window.location.href = 'dashboard.html';

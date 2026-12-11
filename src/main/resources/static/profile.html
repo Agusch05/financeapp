@@ -12,6 +12,7 @@
     <!-- FullCalendar para el calendario -->
     <link href='https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css' rel='stylesheet' />
     <script src='https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js'></script>
+    <script src="/session.js"></script>
 </head>
 <body class="dashboard-body">
     <div class="dashboard-container">
@@ -136,7 +137,7 @@
     </div>
 
     <script>
-        const API_BASE = 'http://localhost:8080';
+        const API_BASE = window.location.origin;
         let currentUser = null;
         let calendar = null;
         let allEvents = [];
@@ -332,13 +333,10 @@
         // PROFILE FUNCTIONS
         // ============================================
 
-        document.addEventListener('DOMContentLoaded', () => {
-            const user = localStorage.getItem('user');
-            if (!user) {
-                window.location.href = 'login.html';
-                return;
-            }
-            currentUser = JSON.parse(user);
+        document.addEventListener('DOMContentLoaded', async () => {
+            const response = await apiFetch('/me');
+            if (!response.ok) return;
+            currentUser = await response.json();
             document.getElementById('userNameDisplay').textContent = currentUser.name || currentUser.nickname;
             document.getElementById('profileName').textContent = currentUser.name || 'Not set';
             document.getElementById('profileNickname').textContent = currentUser.nickname || currentUser.name || 'User';
@@ -350,10 +348,6 @@
             loadSavedColorTheme();
         });
 
-        function logout() {
-            localStorage.removeItem('user');
-            window.location.href = 'login.html';
-        }
 
         // Cambio de contraseña
         function showChangePasswordModal() {
@@ -382,26 +376,21 @@
                 return;
             }
             
-            if (newPassword.length < 5) {
-                showColorToast('New password must be at least 5 characters', '#f59e0b');
+            if (newPassword.length < 8) {
+                showColorToast('New password must be at least 8 characters', '#f59e0b');
                 return;
             }
             
-            if (currentPassword !== currentUser.password) {
-                showColorToast('Current password is incorrect', '#ef4444');
-                return;
-            }
             
             try {
-                const response = await fetch(`${API_BASE}/users/${currentUser.id}`, {
+                const response = await apiFetch(`${API_BASE}/me/password`, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ ...currentUser, password: newPassword })
+                    body: JSON.stringify({currentPassword, newPassword})
                 });
                 
                 if (response.ok) {
                     const updatedUser = await response.json();
-                    localStorage.setItem('user', JSON.stringify(updatedUser));
                     currentUser = updatedUser;
                     showColorToast('Password changed successfully!', '#10b981');
                     closeChangePasswordModal();
@@ -419,7 +408,7 @@
             const salary = localStorage.getItem(`salary_${currentUser.id}`);
             if (salary) {
                 document.getElementById('monthlySalary').value = salary;
-                document.getElementById('salaryStatus').innerHTML = `<span style="color: #10b981;">✅ Salary set to $${salary}. Auto-income will be added on the 1st of each month.</span>`;
+                document.getElementById('salaryStatus').innerHTML = `<span style="color: #10b981;">✅ Salary set to $${Number(salary)}. Auto-income will be added on the 1st of each month.</span>`;
             }
         }
 
@@ -431,7 +420,7 @@
             }
             
             localStorage.setItem(`salary_${currentUser.id}`, salary);
-            document.getElementById('salaryStatus').innerHTML = `<span style="color: #10b981;">✅ Salary set to $${salary}. Auto-income will be added on the 1st of each month.</span>`;
+            document.getElementById('salaryStatus').innerHTML = `<span style="color: #10b981;">✅ Salary set to $${Number(salary)}. Auto-income will be added on the 1st of each month.</span>`;
             showColorToast('Salary saved successfully!', '#10b981');
             
             // Generar incomes futuros
@@ -462,7 +451,7 @@
                     };
                     
                     try {
-                        await fetch(`${API_BASE}/incomes`, {
+                        await apiFetch(`${API_BASE}/incomes`, {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify(income)
@@ -477,7 +466,7 @@
 
         async function deleteFutureSalaryIncomes() {
             try {
-                const response = await fetch(`${API_BASE}/incomes`);
+                const response = await apiFetch(`${API_BASE}/incomes`);
                 const incomes = await response.json();
                 const today = new Date();
                 today.setHours(0, 0, 0, 0);
@@ -486,7 +475,7 @@
                     if (income.source === '💰 Monthly Salary (Auto)') {
                         const incomeDate = new Date(income.date);
                         if (incomeDate > today) {
-                            await fetch(`${API_BASE}/incomes/${income.id}`, { method: 'DELETE' });
+                            await apiFetch(`${API_BASE}/incomes/${income.id}`, { method: 'DELETE' });
                         }
                     }
                 }
@@ -501,9 +490,9 @@
         async function loadCalendarEvents() {
             try {
                 const [expensesRes, incomesRes, debtsRes] = await Promise.all([
-                    fetch(`${API_BASE}/expenses`),
-                    fetch(`${API_BASE}/incomes`),
-                    fetch(`${API_BASE}/debts`)
+                    apiFetch(`${API_BASE}/expenses`),
+                    apiFetch(`${API_BASE}/incomes`),
+                    apiFetch(`${API_BASE}/debts`)
                 ]);
                 
                 const expenses = await expensesRes.json();

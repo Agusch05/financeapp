@@ -1,33 +1,33 @@
 package com.agustin.financeapp.controller;
 
-import java.util.List;
-
-import org.springframework.web.bind.annotation.*;
-
 import com.agustin.financeapp.model.User;
 import com.agustin.financeapp.service.UserService;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.security.web.csrf.CsrfToken;
 
 @RestController
-@RequestMapping("/users")
-@CrossOrigin(origins = "*")
 public class UserController {
-        
-    private final UserService userService;
-    
-    public UserController(UserService userService) {
-        this.userService = userService;
+    private final UserService users;
+    public UserController(UserService users) { this.users = users; }
+    public record Account(Long id, String name) {
+        static Account of(User user) { return new Account(user.getId(), user.getName()); }
     }
-    
-    @GetMapping
-    public List<User> getAllUsers() {
-        return userService.getAllUsers();
+    public record Credentials(String name, String password) {}
+    public record PasswordChange(String currentPassword, String newPassword) {}
+
+    @GetMapping("/csrf")
+    public String csrf(CsrfToken token) { return token.getToken(); }
+
+    @PostMapping("/users")
+    public Account register(@RequestBody Credentials credentials) {
+        return Account.of(users.register(credentials.name(), credentials.password()));
     }
-    
-    @PostMapping
-    public User createUser(@RequestBody User user) {
-        System.out.println("Creating user: " + user.getName());
-        User savedUser = userService.addUser(user);
-        System.out.println("User created with ID: " + savedUser.getId());
-        return savedUser;
+
+    @GetMapping("/me")
+    public Account me() { return Account.of(users.current()); }
+
+    @PutMapping("/me/password")
+    public Account changePassword(@RequestBody PasswordChange change) {
+        return Account.of(users.changePassword(change.currentPassword(), change.newPassword()));
     }
 }
