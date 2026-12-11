@@ -12,16 +12,21 @@ public class CategoryService {
     
     private final CategoryRepository categoryRepository;
     
-    public CategoryService(CategoryRepository categoryRepository) {
+    private final UserService users;
+
+    public CategoryService(UserService users, CategoryRepository categoryRepository) {
+        this.users = users;
         this.categoryRepository = categoryRepository;
     }
     
     public List<Category> getAllCategories() {
-        return categoryRepository.findAll();
+        return categoryRepository.findAllByUserId(users.current().getId());
     }
     
     public Category addCategory(Category category) {
         // NO llamar a setId aquí, JPA lo hace automáticamente
+        category.setId(null);
+        category.setUser(users.current());
         return categoryRepository.save(category);
     }
 }

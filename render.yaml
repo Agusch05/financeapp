@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: financeapp
+    runtime: docker
+    plan: free
+    healthCheckPath: /login.html
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: DB_JDBC_URL
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false

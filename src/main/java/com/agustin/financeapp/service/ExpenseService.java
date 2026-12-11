@@ -17,28 +17,59 @@ public class ExpenseService {
 
     private final ExpenseRepository expenseRepository;
 
-    public ExpenseService(ExpenseRepository expenseRepository) {
+    private final UserService users;
+
+    public ExpenseService(UserService users, ExpenseRepository expenseRepository, com.agustin.financeapp.repository.CategoryRepository categories) {
+        this.categories = categories;
+        this.users = users;
         this.expenseRepository = expenseRepository;
     }
 
     public List<Expense> getAll() {
-        return expenseRepository.findAll();
+        return expenseRepository.findAllByUserId(users.current().getId());
     }
     
     public Optional<Expense> getById(Long id) {
-        return expenseRepository.findById(id);
+        return expenseRepository.findByIdAndUserId(id, users.current().getId());
+    }
+
+    private final com.agustin.financeapp.repository.CategoryRepository categories;
+
+    private Expense requireOwned(Long id) {
+        return getById(id).orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
+    }
+
+    private void applyCategory(Expense expense) {
+        if (expense.getCategory() != null) {
+            var category = categories.findByIdAndUserId(expense.getCategory().getId(), users.current().getId())
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
+            expense.setCategory(category);
+        }
+    }
+
+    public Expense update(Long id, Expense input) {
+        Expense stored = requireOwned(id);
+        applyCategory(input);
+        stored.setCategory(input.getCategory());
+        stored.setDate(input.getDate());
+        stored.setAmount(input.getAmount());
+        stored.setDescription(input.getDescription());
+        return expenseRepository.save(stored);
     }
 
     public Expense save(Expense expense) {
+        applyCategory(expense);
+        expense.setId(null);
+        expense.setUser(users.current());
         return expenseRepository.save(expense);
     }
     
     public void deleteById(Long id) {
-        expenseRepository.deleteById(id);
+        expenseRepository.delete(requireOwned(id));
     }
     public List<Expense> getCurrentExpenses() {
         LocalDate today = LocalDate.now();
-        return expenseRepository.findAll().stream()
+        return expenseRepository.findAllByUserId(users.current().getId()).stream()
             .filter(e -> e.getDate() == null || !e.getDate().isAfter(today))
             .collect(Collectors.toList());
     }

@@ -10,7 +10,6 @@ import com.agustin.financeapp.service.DebtService;
 
 @RestController
 @RequestMapping("/debts")
-@CrossOrigin(origins = "*")
 public class DebtController {
     
     private final DebtService debtService;

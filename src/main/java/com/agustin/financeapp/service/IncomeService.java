@@ -14,20 +14,25 @@ public class IncomeService {
     
     private final IncomeRepository incomeRepository;
     
-    public IncomeService(IncomeRepository incomeRepository) {
+    private final UserService users;
+
+    public IncomeService(UserService users, IncomeRepository incomeRepository) {
+        this.users = users;
         this.incomeRepository = incomeRepository;
     }
     
     public List<Income> getAllIncomes() {
-        return incomeRepository.findAll();
+        return incomeRepository.findAllByUserId(users.current().getId());
     }
     
     public Income addIncome(Income income) {
+        income.setId(null);
+        income.setUser(users.current());
         return incomeRepository.save(income);
     }
     public List<Income> getCurrentIncomes() {
         LocalDate today = LocalDate.now();
-        return incomeRepository.findAll().stream()
+        return incomeRepository.findAllByUserId(users.current().getId()).stream()
             .filter(i -> i.getDate() == null || !i.getDate().isAfter(today))
             .collect(Collectors.toList());
     }

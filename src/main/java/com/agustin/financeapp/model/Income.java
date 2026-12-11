@@ -10,6 +10,13 @@ public class Income {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @ManyToOne(optional = false)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private User user;
+
+    public void setUser(User user) { this.user = user; }
+
     
     private double amount;
     private LocalDate date;

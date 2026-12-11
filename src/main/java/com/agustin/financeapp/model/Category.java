@@ -12,6 +12,13 @@ public class Category {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @ManyToOne(optional = false)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private User user;
+
+    public void setUser(User user) { this.user = user; }
+
+
     private String name;
     
     @OneToMany(mappedBy = "category")

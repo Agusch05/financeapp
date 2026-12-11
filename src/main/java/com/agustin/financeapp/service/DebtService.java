@@ -20,23 +20,26 @@ public class DebtService {
     private final DebtRepository debtRepository;
     private final PaymentRepository paymentRepository;
     
-    public DebtService(DebtRepository debtRepository, PaymentRepository paymentRepository) {
+    private final UserService users;
+
+    public DebtService(UserService users, DebtRepository debtRepository, PaymentRepository paymentRepository) {
+        this.users = users;
         this.debtRepository = debtRepository;
         this.paymentRepository = paymentRepository;
     }
     
     public List<Debt> getAllDebts() {
-        return debtRepository.findAll();
+        return debtRepository.findAllByUserId(users.current().getId());
     }
     
     public List<Debt> getActiveDebts() {
-        return debtRepository.findAll().stream()
+        return debtRepository.findAllByUserId(users.current().getId()).stream()
             .filter(Debt::isActive)
             .collect(Collectors.toList());
     }
     
     public List<Debt> getInactiveDebts() {
-        return debtRepository.findAll().stream()
+        return debtRepository.findAllByUserId(users.current().getId()).stream()
             .filter(d -> !d.isActive())
             .collect(Collectors.toList());
     }
@@ -44,13 +47,15 @@ public class DebtService {
     public Debt addDebt(Debt debt) {
         debt.setActive(true);
         debt.setNextPaymentDate(debt.getStartDate().plusMonths(1));
+        debt.setId(null);
+        debt.setUser(users.current());
         return debtRepository.save(debt);
     }
     
     public Debt makePayment(Long debtId) {
-        Optional<Debt> optionalDebt = debtRepository.findById(debtId);
+        Optional<Debt> optionalDebt = debtRepository.findByIdAndUserId(debtId, users.current().getId());
         if (optionalDebt.isEmpty()) {
-            throw new RuntimeException("Deuda no encontrada");
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND);
         }
         
         Debt debt = optionalDebt.get();
@@ -79,14 +84,14 @@ public class DebtService {
     }
     
     public List<Payment> getPaymentsByDebt(Long debtId) {
-        return paymentRepository.findByDebtId(debtId);
+        return paymentRepository.findByDebtIdAndDebtUserId(debtId, users.current().getId());
     }
     
     public List<Debt> getDebtsWithReminder() {
         LocalDate today = LocalDate.now();
         LocalDate reminderDate = today.plusDays(7);
         
-        return debtRepository.findAll().stream()
+        return debtRepository.findAllByUserId(users.current().getId()).stream()
             .filter(Debt::isActive)
             .filter(debt -> {
                 LocalDate nextPayment = debt.getNextPaymentDate();
@@ -98,7 +103,7 @@ public class DebtService {
     }
     
     public Debt deleteDebt(Long id) {
-        Optional<Debt> debt = debtRepository.findById(id);
+        Optional<Debt> debt = debtRepository.findByIdAndUserId(id, users.current().getId());
         if (debt.isPresent()) {
             debtRepository.deleteById(id);
             return debt.get();

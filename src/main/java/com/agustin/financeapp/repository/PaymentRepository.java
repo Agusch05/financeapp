@@ -7,5 +7,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import com.agustin.financeapp.model.Payment;
 
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
-    List<Payment> findByDebtId(Long debtId);
+    List<Payment> findByDebtIdAndDebtUserId(Long debtId, Long userId);
 }

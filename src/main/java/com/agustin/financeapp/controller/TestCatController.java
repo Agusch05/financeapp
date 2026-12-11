@@ -9,7 +9,6 @@ import org.springframework.web.bind.annotation.*;
 // Esta es una clase simple sin dependencias externas
 @RestController
 @RequestMapping("/testcat")
-@CrossOrigin(origins = "*")
 public class TestCatController {
     
     private List<SimpleCategory> categories = new ArrayList<>();

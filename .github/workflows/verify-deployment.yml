@@ -1,0 +1,31 @@
+name: Verify deployment
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: finance
+          POSTGRES_PASSWORD: ci-only-password
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t financeapp .
+      - name: Check isolation and persistence across restarts
+        run: |
+          set -eu
+          docker run -d --network host --name finance -e SPRING_PROFILES_ACTIVE=prod \
+            -e SERVER_SERVLET_SESSION_COOKIE_SECURE=false \
+            -e DB_JDBC_URL=jdbc:postgresql://localhost:5432/finance \
+            -e DB_USER=postgres -e DB_PASSWORD=ci-only-password financeapp
+          trap 'docker logs finance' EXIT
+          for phase in create restart; do
+            curl -fsS --retry 30 --retry-delay 2 --retry-connrefused http://localhost:8080/login.html >/dev/null
+            python3 scripts/check-deployment.py "$phase"
+            if [ "$phase" = create ]; then docker restart finance; fi
+          done
