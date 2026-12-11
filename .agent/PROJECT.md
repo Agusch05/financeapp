@@ -1,0 +1,30 @@
+# FinanceApp: mapa del proyecto
+
+## Stack y comandos
+
+- Java **21**, Spring Boot **4.0.3** (`pom.xml`), Spring MVC, Spring Data JPA/Hibernate y H2 en memoria.
+- Maven Wrapper 3.9.12. Usar `bash mvnw test`, `bash mvnw clean verify` o `bash mvnw spring-boot:run`; en Windows, `mvnw.cmd`. Se necesita JDK 21, incluido `javac`. El wrapper Unix no tiene bit de ejecución en la base auditada.
+- El frontend se sirve desde `src/main/resources/static/`: HTML, CSS, JavaScript sin framework y Chart.js. Para el uso local, abrir <http://localhost:8080/>. No hay build de frontend ni linter configurado.
+- La base auditada no tiene workflows de CI, configuración de despliegue ni scripts de cobertura.
+
+## Estructura y funciones
+
+- `controller/`, `service/`, `repository/`, `model/` separan API, lógica, persistencia y entidades.
+- Registro e inicio de sesión para uso local de desarrollo; dashboard para gastos por categoría, ingresos, saldo, deudas, cuotas, historial de pagos y avisos. Interfaz con personalización de colores. No se verificó soporte de múltiples monedas, presupuestos ni importación/exportación.
+- El navegador llama a la API REST mediante Fetch. H2 no conserva transacciones al reiniciar. No usar datos financieros reales en este entorno.
+- Antes de usar datos reales: revisar autenticación, separación de usuarios, persistencia y respaldo de forma independiente.
+
+## Prioridades
+
+- Definir contratos de precisión monetaria y de cuotas antes de cambiar tipos o esquema.
+- Agregar pruebas para pagos, saldos, validación y fechas de fin de mes, y luego incorporar CI.
+- Separar configuración de demostración de un perfil persistente; definir exportación y restauración.
+- Unificar el cálculo de cuotas, formatear moneda explícitamente y corregir el setup del README.
+
+## Referencias
+
+| Proyecto | Práctica comparable | Qué valdría la pena adoptar |
+| --- | --- | --- |
+| [Actual Budget](https://github.com/actualbudget/actual) (TypeScript/MIT; activo en diciembre de 2026) | [Importación de archivos](https://actualbudget.org/docs/transactions/importing/) y [notas de versión](https://actualbudget.org/docs/releases/) | Empezar por exportación CSV de datos de prueba y decidir luego cómo evitar duplicados al importar. Esfuerzo medio. |
+| [Firefly III](https://github.com/firefly-iii/firefly-iii) (PHP/AGPL; activo en diciembre de 2026) | Presupuestos y [datos importados por un componente separado](https://github.com/firefly-iii/data-importer) | Mantener la importación separada del registro manual y evitar replicar toda su arquitectura. Esfuerzo medio/alto. |
+| [FinTrack](https://github.com/icastanon/fintrack-platform) (Java 21/Spring, Apache-2.0; último push verificado en agosto de 2026) | Referente cercano en stack, con CI y pruebas; usa un enfoque modular/eventos innecesario para esta etapa | Adoptar verificaciones reproducibles y documentación para contribuciones sin incorporar servicios extra. Esfuerzo bajo/medio. |
