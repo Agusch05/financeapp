@@ -2,24 +2,24 @@
 
 ## Stack y comandos
 
-- Java **21**, Spring Boot **4.0.3** (`pom.xml`), Spring MVC, Spring Data JPA/Hibernate y H2 en memoria.
+- Java **21**, Spring Boot **4.0.3** (`pom.xml`), Spring MVC, Spring Data JPA/Hibernate y persistencia H2 en memoria (local) o PostgreSQL (perfil prod).
 - Maven Wrapper 3.9.12. Usar `bash mvnw test`, `bash mvnw clean verify` o `bash mvnw spring-boot:run`; en Windows, `mvnw.cmd`. Se necesita JDK 21, incluido `javac`. El wrapper Unix no tiene bit de ejecución en la base auditada.
 - El frontend se sirve desde `src/main/resources/static/`: HTML, CSS, JavaScript sin framework y Chart.js. Para el uso local, abrir <http://localhost:8080/>. No hay build de frontend ni linter configurado.
-- La base auditada no tiene workflows de CI, configuración de despliegue ni scripts de cobertura.
+- CI: [Verify deployment](../.github/workflows/verify-deployment.yml) construye la imagen Docker y ejecuta una prueba de aislamiento y persistencia con PostgreSQL descartable. No hay scripts de cobertura configurados. El despliegue manual con Render y Neon está descrito en el [README](../README.md).
 
 ## Estructura y funciones
 
 - `controller/`, `service/`, `repository/`, `model/` separan API, lógica, persistencia y entidades.
-- Registro e inicio de sesión para uso local de desarrollo; dashboard para gastos por categoría, ingresos, saldo, deudas, cuotas, historial de pagos y avisos. Interfaz con personalización de colores. No se verificó soporte de múltiples monedas, presupuestos ni importación/exportación.
+- Registro e inicio de sesión con sesiones del servidor, protección CSRF y contraseñas con hash BCrypt; dashboard para gastos por categoría, ingresos, saldo, deudas, cuotas, historial de pagos y avisos. Perfil con agenda y personalización de colores. No se verificó soporte de múltiples monedas, presupuestos ni importación/exportación.
 - El navegador llama a la API REST mediante Fetch. H2 no conserva transacciones al reiniciar. No usar datos financieros reales en este entorno.
-- Antes de usar datos reales: revisar autenticación, separación de usuarios, persistencia y respaldo de forma independiente.
+- Para probar cambios nuevos, usar solo cuentas y datos sintéticos fuera de producción. No tocar credenciales ni revisar datos reales en la tarea diaria.
 
 ## Prioridades
 
 - Definir contratos de precisión monetaria y de cuotas antes de cambiar tipos o esquema.
-- Agregar pruebas para pagos, saldos, validación y fechas de fin de mes, y luego incorporar CI.
-- Separar configuración de demostración de un perfil persistente; definir exportación y restauración.
-- Unificar el cálculo de cuotas, formatear moneda explícitamente y corregir el setup del README.
+- Agregar pruebas para pagos, saldos, validación y fechas de fin de mes, dentro del pipeline existente.
+- Local y prod ya están separados; falta definir exportación y restauración.
+- Unificar el cálculo de cuotas y formatear moneda explícitamente.
 
 ## Referencias
 

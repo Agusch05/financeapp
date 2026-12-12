@@ -1,101 +1,42 @@
 # FinanceApp
-Aplicación web de finanzas personales para gestionar ingresos, gastos y deudas de forma sencilla y visual.
 
-# Características principales
-Autenticación de usuarios (registro, login, cambio de contraseña).
+Aplicación web de finanzas personales para registrar ingresos, gastos, categorías y deudas. Incluye un panel de saldos y gráficos, seguimiento de cuotas y una agenda financiera en el perfil.
 
-Gestión de gastos: añadir, editar, eliminar y buscar gastos por categoría o descripción.
+## Ejecutar en tu computadora
 
-Categorías personalizables: crear nuevas categorías sobre la marcha.
+Necesitás **JDK 21** (`java -version` y `javac -version`). El proyecto usa **Spring Boot 4.0.3**, Maven Wrapper, Spring Data JPA y un frontend de HTML, CSS, JavaScript y Chart.js. No necesitás instalar Maven ni abrir archivos HTML por separado.
 
-Gestión de ingresos: registrar ingresos con fuente y fecha.
-	
-Gestión de deudas: añadir deudas con cálculo automático de pago mensual, intereses y seguimiento de progreso.
+```bash
+git clone https://github.com/Agusch05/financeapp.git
+cd financeapp
+bash mvnw spring-boot:run
+```
 
-Dashboard con estadísticas: balance total, ingresos, gastos, deuda y gráfico circular de distribución de gastos.
+En Windows, ejecutá `mvnw.cmd spring-boot:run` en CMD o `.\mvnw.cmd spring-boot:run` en PowerShell. Abrí <http://localhost:8080/login.html> y registrá una cuenta de prueba. El modo local guarda los datos en **H2 en memoria**: se pierden al reiniciar.
 
-Selector de colores temáticos: personaliza el color principal de la interfaz.
+Para correr las pruebas y armar el JAR:
 
-# Tecnologías utilizadas
-Backend
-Java 17
+```bash
+bash mvnw clean verify
+```
 
-Spring Boot 3.4.x
+En Windows, el equivalente es `mvnw.cmd clean verify` en CMD. El pipeline [Verify deployment](.github/workflows/verify-deployment.yml) usa Docker y un PostgreSQL descartable; comprueba que dos cuentas estén aisladas y que sus registros persistan tras un reinicio.
 
-Spring Data JPA (Hibernate)
+## Entender el despliegue con Render y Neon
 
-Base de datos H2 (en memoria, para desarrollo)
+Render ejecuta la app mediante el [Dockerfile](Dockerfile). Neon aloja PostgreSQL fuera del contenedor, de modo que reiniciar o volver a desplegar la app no borra los registros de la base. La app usa sesiones del servidor y guarda contraseñas con hash BCrypt; el perfil `prod` exige HTTPS para las cookies de sesión.
 
-Maven (gestión de dependencias)
+1. En [Neon](https://neon.com/docs/connect/connect-from-any-app), consultá el host, la base y el rol desde **Connect**.
+2. En el servicio Docker de **Render**, configurá estas variables:
 
-Frontend
-HTML5, CSS3 (diseño modular con variables CSS)
+   | Variable | Valor |
+   | --- | --- |
+   | `SPRING_PROFILES_ACTIVE` | `prod` |
+   | `DB_JDBC_URL` | `jdbc:postgresql://HOST/BASE?sslmode=require`, sustituyendo los marcadores por los datos de Neon |
+   | `DB_USER` | Rol de PostgreSQL |
+   | `DB_PASSWORD` | Contraseña del rol, solo en Render |
 
-JavaScript (Vanilla JS, Fetch API)
+   Render asigna el puerto y el contenedor lo toma de `PORT`. La ruta de salud configurada es `/login.html`. No incluyas el usuario ni la contraseña dentro de la URL JDBC ni publiques capturas o cadenas de conexión con credenciales.
+3. En ese servicio, verificá qué rama o commit se va a desplegar. Si se creó desde la URL pública del repositorio, actualizalo desde [Manual Deploy](https://render.com/docs/deploys#manual-deploys) en el panel. Revisá el estado del despliegue y que `/login.html` abra por HTTPS. Para pruebas con datos, usá una base y cuentas de prueba separadas de producción.
 
-Chart.js (gráficos)
-
-# Requisitos previos
-JDK 17 o superior
-
-Maven (opcional, puedes usar el wrapper mvnw)
-
-Navegador web moderno
-
-# Instalación y ejecución
-1. Clonar el repositorio
-   git clone https://github.com/tu-usuario/financeapp.git
-	 cd financeapp
-
-2. Ejecutar Backend
-    Con Maven instalado: 
-		mvn spring-boot:run
-		
-    O con el wrapper (Linux/Mac): 
-		./mvnw spring-boot:run
-		
-    O en Windows: 
-		mvnw.cmd spring-boot:run
-	  El servidor arrancará en http://localhost:8080.
-
-3. Acceder al frontend
-		Abre en tu navegador el archivo login.html directamente
-
-# Base de Datos
-Base de datos
-La aplicación usa H2 en memoria con las siguientes tablas:
-
-users (id, name, nickname, password)
-
-category (id, name)
-
-expense (id, amount, date, description, category_id, user_id)
-
-income (id, amount, date, source)
-
-debt (id, name, total_amount, monthly_payment, remaining_months, total_months, interest_rate, start_date, end_date, next_payment_date, active, remaining_amount)
-
-payment (id, amount, payment_date, month_number, debt_id)
-
-# Autenticación
-Registro: POST /users con { "name": "John", "nickname": "johnny", "password": "12345" }
-
-Login: POST /users/login con { "name": "johnny", "password": "12345" }
-Devuelve el usuario (sin la contraseña) y se guarda en localStorage con la clave user.
-
-Nota de seguridad: Las contraseñas se almacenan en texto plano para simplificar el proyecto. No uses esta configuración en producción real.
-
-# Estructura del frontend
-login.html – Página de inicio de sesión.
-
-register.html – Registro de nuevos usuarios.
-
-dashboard.html – Panel principal (gastos, ingresos, deudas).
-
-profile.html – Perfil de usuario (cambio de contraseña).
-
-css/ – Hojas de estilo modulares (global.css, login.css, dashboard.css, components.css, themes.css, profile.css).
-
-# Personalización de colores
-En el dashboard, haz clic en el círculo de color (esquina superior derecha) para abrir el selector. Puedes elegir un color de la rueda o de los predefinidos. El cambio se aplica a toda la interfaz y se guarda en localStorage para futuras visitas.
-
+La configuración declarativa está en [render.yaml](render.yaml). El perfil `prod` permite que Hibernate actualice el esquema; antes de un cambio que afecte datos guardados, revisá la migración y el respaldo.

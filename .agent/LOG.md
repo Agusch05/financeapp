@@ -8,3 +8,11 @@
 - **Priorización (impacto / esfuerzo / riesgo, de 1 a 5):** precisión monetaria (5/4/4, [issue #1](https://github.com/Agusch05/financeapp/issues/1)); base de pruebas (4/2/1, incluida); CI (3/2/1, siguiente); exportación y persistencia (4/3/3, para una revisión posterior).
 - **Comparativa:** [PROJECT.md](PROJECT.md) registra las referencias para importación/exportación, verificación automatizada y documentación.
 - **Próximo paso:** revisar este PR antes de acumular cambios. Luego ampliar la cobertura de cuotas y habilitar CI en JDK 21. El repositorio sigue siendo una demo local, no una instalación para datos reales.
+
+## 2026-12-12 · guía local y despliegue
+
+- **Base `f0862b8`:** avance rápido local desde `main2` para incorporar los dos cambios de Perfil ya presentes en `main`, antes de editar. No se modificó `main`.
+- **Qué cambió:** el README documenta Java 21, ejecución local con H2, pruebas y el proceso manual de Render + Neon con marcadores en lugar de credenciales. Se actualizó el mapa de proyecto con el perfil PostgreSQL, las sesiones y el CI que ya existen. Sin cambios de ejecución, API, esquema ni despliegue. Para revertir, revertir el commit de documentación en `main2`.
+- **Validación:** `clean verify` pasó en la base y tras editar (4 pruebas, 0 fallos; incluye HTTP 200 de login local). `node --check` pasó para 2 archivos JavaScript y 5 scripts embebidos. No se ejecutó localmente el workflow Docker/PostgreSQL, no se hicieron pruebas en producción y no se completó un escaneo de CVEs.
+- **Prioridad (impacto / esfuerzo / riesgo):** guía (4/1/1, completada); precisión monetaria (5/4/4, [issue #1](https://github.com/Agusch05/financeapp/issues/1)); reglas de fin de mes y validación de cuotas (4/2/2, pendiente). Para preservar datos, definir reglas y casos de prueba antes de cambiar cálculos o esquema.
+- **Comparativa:** [Actual Budget](https://actualbudget.org/docs/transactions/importing/) y [Firefly III](https://github.com/firefly-iii/data-importer) sirven como referencias de manejo de archivos; el proyecto aún no documenta un flujo de importación/exportación. [FinTrack](https://github.com/icastanon/fintrack-platform) sirve como referencia de documentación y verificación automatizada en Java/Spring; el proyecto ya tiene CI de arranque y persistencia, no cobertura configurada.
