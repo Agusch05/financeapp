@@ -333,6 +333,27 @@
         // API Endpoints
         const API_BASE = window.location.origin;
         
+        // Keep date input defaults in the browser's calendar, not UTC.
+        function localDateValue(date = new Date()) {
+            return [
+                String(date.getFullYear()).padStart(4, '0'),
+                String(date.getMonth() + 1).padStart(2, '0'),
+                String(date.getDate()).padStart(2, '0')
+            ].join('-');
+        }
+
+        function estimatedDebtEndDate(startDate, months) {
+            // Use UTC only for date-only arithmetic, independent of DST or local offsets.
+            const target = new Date(startDate + 'T00:00:00Z');
+            const day = target.getUTCDate();
+            target.setUTCDate(1);
+            target.setUTCMonth(target.getUTCMonth() + months + 1, 0);
+            target.setUTCDate(Math.min(day, target.getUTCDate()));
+            return Number.isFinite(target.getTime()) && target.getUTCFullYear() <= 9999
+                ? target.toISOString().slice(0, 10)
+                : null;
+        }
+
         // Current user
         let currentUser = null;
         let allExpenses = []; // Store all expenses for filtering
@@ -355,8 +376,9 @@
             loadDebts();
             
             // Set default dates
-            document.getElementById('expenseDate').valueAsDate = new Date();
-            document.getElementById('incomeDate').valueAsDate = new Date();
+            const today = localDateValue();
+            document.getElementById('expenseDate').value = today;
+            document.getElementById('incomeDate').value = today;
             
             // Add search on enter key
             document.getElementById('searchInput').addEventListener('keypress', (e) => {
@@ -878,7 +900,7 @@
 		    const totalAmount = parseFloat(document.getElementById('debtAmount').value);
 		    const totalMonths = parseInt(document.getElementById('totalMonths').value);
 		    let interestRate = parseFloat(document.getElementById('interestRate').value); // Convertir a número
-		    const startDate = document.getElementById('debtStartDate').value;
+		    const startDate = document.getElementById('debtStartDate').value || localDateValue();
 		    
 		    // Validaciones
 		    if (!name) {
@@ -913,6 +935,12 @@
 		        monthlyPayment = (monthlyRate * totalAmount) / (1 - Math.pow(1 + monthlyRate, -totalMonths));
 		    }
 		    
+		    const endDate = estimatedDebtEndDate(startDate, totalMonths);
+		    if (!endDate) {
+		        alert('Please enter a valid start date and number of months');
+		        return;
+		    }
+
 		    const debt = {
 		        name: name,
 		        totalAmount: totalAmount,
@@ -920,13 +948,11 @@
 		        remainingMonths: totalMonths,
 		        totalMonths: totalMonths,
 		        interestRate: interestRate,
-		        startDate: startDate || new Date().toISOString().split('T')[0],
-		        endDate: new Date(new Date().setMonth(new Date().getMonth() + totalMonths)).toISOString().split('T')[0],
+		        startDate: startDate,
+		        endDate: endDate,
 		        active: true,
 		        remainingAmount: totalAmount
 		    };
-		    
-		    console.log('Creating debt:', debt);
 		    
 		    try {
 		        const response = await apiFetch(`${API_BASE}/debts`, {
