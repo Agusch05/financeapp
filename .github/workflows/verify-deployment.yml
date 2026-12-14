@@ -29,3 +29,14 @@ jobs:
             python3 scripts/check-deployment.py "$phase"
             if [ "$phase" = create ]; then docker restart finance; fi
           done
+  dashboard:
+    name: Dashboard date tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Test dashboard dates
+        run: node --test src/test/js/dashboard-dates.test.cjs
