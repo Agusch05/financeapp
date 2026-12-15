@@ -41,6 +41,33 @@ class DebtTest {
     }
 
     @Test
+    void returnsToTheOriginalDueDayAfterFebruary() {
+        Debt debt = new Debt("Cuotas", 38.25, 12.75, 3, 0,
+                LocalDate.of(2028, 1, 31), null);
+
+        assertEquals(LocalDate.of(2028, 2, 29), debt.getNextPaymentDate());
+        debt.processPayment();
+        assertAll(
+                () -> assertEquals(LocalDate.of(2028, 3, 31), debt.getNextPaymentDate()),
+                () -> assertEquals(25.50, debt.getRemainingAmount(), 0.000001));
+        debt.processPayment();
+        assertEquals(LocalDate.of(2028, 4, 30), debt.getNextPaymentDate());
+    }
+
+    @Test
+    void restoresTheOriginalDueDayForALegacyClippedDate() {
+        Debt debt = new Debt("Cuotas", 38.25, 12.75, 3, 0,
+                LocalDate.of(2027, 12, 30), null);
+        debt.setNextPaymentDate(LocalDate.of(2028, 2, 29));
+        debt.setRemainingMonths(2);
+        debt.setRemainingAmount(25.50);
+
+        debt.processPayment();
+
+        assertEquals(LocalDate.of(2028, 3, 30), debt.getNextPaymentDate());
+    }
+
+    @Test
     void setsTheFirstDueDateToTheLastDayOfTheShorterMonth() {
         Debt debt = new Debt("Fin de mes", 25.50, 12.75, 2, 0,
                 LocalDate.of(2027, 1, 31), null);

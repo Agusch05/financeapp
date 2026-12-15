@@ -1,6 +1,7 @@
 package com.agustin.financeapp.model;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -113,7 +114,10 @@ public class Debt {
             this.active = false;
             this.remainingAmount = 0;
         } else {
-            this.nextPaymentDate = this.nextPaymentDate.plusMonths(1);
+            YearMonth nextMonth = YearMonth.from(nextPaymentDate).plusMonths(1);
+            // A shorter month clips this installment, not the original due day.
+            int dueDay = startDate == null ? nextPaymentDate.getDayOfMonth() : startDate.getDayOfMonth();
+            this.nextPaymentDate = nextMonth.atDay(Math.min(dueDay, nextMonth.lengthOfMonth()));
         }
     }
 }
