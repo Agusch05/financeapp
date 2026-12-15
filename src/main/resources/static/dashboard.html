@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -16,6 +16,8 @@
     <link rel="stylesheet" href="css/components.css">
     <link rel="stylesheet" href="css/themes.css">
     <script src="/session.js"></script>
+    <script src="dashboard-overview.js"></script>
+    <link rel="stylesheet" href="css/overview.css">
 </head>
 <body class="dashboard-body">
     <div class="dashboard-container">
@@ -24,10 +26,10 @@
             <div class="nav-logo">
                 <h2>FINANCE<span style="font-weight:300">APP</span></h2>
             </div>
-            <div class="nav-links">
-            	<a href="#" class="active" data-tab="incomes">Incomes</a>
-                <a href="#" data-tab="expenses">Expenses</a>
-                <a href="#" data-tab="debts">Debts</a>
+            <div class="nav-links dashboard-sections">
+            	<a href="#incomes" data-tab="incomes">Incomes</a>
+                <a href="#expenses" class="active" aria-current="page" data-tab="expenses">Expenses</a>
+                <a href="#debts" data-tab="debts">Debts</a>
             </div>
             <div class="nav-user">
 			    <a href="profile.html" style="color: var(--text-primary); text-decoration: none;">
@@ -70,22 +72,48 @@
 		</div>
 
         <!-- Dashboard Stats -->
+        <section class="overview" aria-labelledby="summary-title">
+            <header class="summary-header">
+                <h1 id="summary-title">Cash flow</h1>
+                <div class="period-controls">
+                    <button id="previous-month" aria-label="Previous month">‹</button>
+                    <output id="summary-month"></output>
+                    <button id="next-month" aria-label="Next month">›</button>
+                    <button id="reset-month">This month</button>
+                </div>
+            </header>
+            <div class="summary-layout">
+                <div class="cash-summary">
+                    <div class="cash-heading">Monthly net <strong id="month-net">—</strong></div>
+                    <a href="#incomes">Income <strong id="month-in">—</strong></a>
+                    <div class="cash-track"><div id="income-bar"></div></div>
+                    <a href="#expenses">Expenses <strong id="month-out">—</strong></a>
+                    <div class="cash-track"><div id="expense-bar"></div></div>
+                    <p id="top-category"></p>
+                </div>
+                <aside class="next-payments">
+                    <a href="#debts">Next payments <span aria-hidden="true">↗</span></a>
+                    <ul id="payment-preview"></ul>
+                </aside>
+            </div>
+            <p id="summary-status" role="status">Loading activity…</p>
+        </section>
         <div class="dashboard-stats">
             <div class="stats-grid">
                 <div class="stat-card">
-                    <h3>Total Balance</h3>
+                    <h3>All-time net</h3>
                     <div class="stat-value" id="totalBalance">$0.00</div>
                 </div>
                 <div class="stat-card">
-                    <h3>Total Income</h3>
+                    <h3>All-time income</h3>
                     <div class="stat-value positive" id="totalIncome">$0.00</div>
                 </div>
                 <div class="stat-card">
-                    <h3>Total Expenses</h3>
+                    <h3>All-time expenses</h3>
                     <div class="stat-value negative" id="totalExpenses">$0.00</div>
                 </div>
                 <div class="stat-card">
-                    <h3>Total Debt</h3>
+                    <h3>Outstanding debt</h3>
                     <div class="stat-value negative" id="totalDebt">$0.00</div>
                 </div>
             </div>
@@ -390,25 +418,23 @@
         
         // Tab navigation
         function setupTabs() {
-            const tabs = document.querySelectorAll('.nav-links a');
-            tabs.forEach(tab => {
-                tab.addEventListener('click', (e) => {
-                    e.preventDefault();
-                    const tabId = tab.dataset.tab;
-                    
-                    // Update active tab
-                    tabs.forEach(t => t.classList.remove('active'));
-                    tab.classList.add('active');
-                    
-                    // Show corresponding content
-                    document.querySelectorAll('.tab-content').forEach(content => {
-                        content.classList.remove('active');
-                    });
-                    document.getElementById(`${tabId}Tab`).classList.add('active');
-                });
-            });
+            const links = Array.from(document.querySelectorAll('.dashboard-sections [data-tab]'));
+            function syncSection() {
+                const active = links.find(link => link.hash === location.hash)
+                    || links.find(link => link.dataset.tab === 'expenses');
+                for (const link of links) {
+                    const selected = link === active;
+                    link.classList.toggle('active', selected);
+                    if (selected) link.setAttribute('aria-current', 'page');
+                    else link.removeAttribute('aria-current');
+                    document.getElementById(link.dataset.tab + 'Tab').classList.toggle('active', selected);
+                }
+                if (active.dataset.tab === 'expenses') expenseChart?.resize();
+            }
+            window.addEventListener('hashchange', syncSection);
+            syncSection();
         }
-        
+
         // Categories
         async function loadCategories() {
             try {
@@ -595,7 +621,7 @@
         }
         
         // Search expenses by description or category
-        function searchExpenses() {
+        function searchExpenses(announce = true) {
             const searchTerm = document.getElementById('searchInput').value.toLowerCase().trim();
             
             if (!searchTerm) {
@@ -613,7 +639,7 @@
             displayExpenses(filteredExpenses);
             loadChart(filteredExpenses);
             
-            showToast(`Found ${filteredExpenses.length} expense(s) matching "${searchTerm}"`, 'info');
+            if (announce) showToast(`Found ${filteredExpenses.length} expense(s) matching "${searchTerm}"`, 'info');
         }
         
         function clearSearch() {
@@ -652,15 +678,16 @@
         async function loadExpenses() {
             try {
                 const response = await apiFetch(`${API_BASE}/expenses`);
+                if (!response.ok) throw new Error('Unable to load expenses');
                 allExpenses = await response.json();
-                
-                displayExpenses(allExpenses);
-                loadChart(allExpenses);
+                reportOverview('Expenses', true);
+                searchExpenses(false);
                 
                 const total = allExpenses.reduce((sum, exp) => sum + exp.amount, 0);
                 document.getElementById('totalExpenses').textContent = `$${total.toFixed(2)}`;
                 updateBalance();
             } catch (error) {
+                reportOverview('Expenses', false);
                 console.error('Error loading expenses:', error);
             }
         }
@@ -783,34 +810,6 @@
         }
         
         // Incomes
-        async function loadIncomes() {
-            try {
-                const response = await apiFetch(`${API_BASE}/incomes`);
-                const incomes = await response.json();
-                
-                const incomeList = document.getElementById('incomeList');
-                if (incomes.length === 0) {
-                    incomeList.innerHTML = '<li style="text-align: center; color: #9ca3af;">No income recorded yet</li>';
-                } else {
-                    incomeList.innerHTML = incomes.map(inc => `
-                        <li>
-                            <div>
-                                <strong>$${inc.amount.toFixed(2)}</strong>
-                                <span style="color:#9ca3af; margin-left: 12px;">${escapeHtml(inc.source || 'No source')}</span>
-                            </div>
-                            <div style="color:#9ca3af; font-size: 12px;">${inc.date || 'No date'}</div>
-                        </li>
-                    `).join('');
-                }
-                
-                const total = incomes.reduce((sum, inc) => sum + inc.amount, 0);
-                document.getElementById('totalIncome').textContent = `$${total.toFixed(2)}`;
-                updateBalance();
-            } catch (error) {
-                console.error('Error loading incomes:', error);
-            }
-        }
-        
         async function addIncome() {
             const amount = parseFloat(document.getElementById('incomeAmount').value);
             const source = document.getElementById('incomeSource').value;
@@ -988,83 +987,6 @@
 		}
 		
 		// Función actualizada para mostrar deudas con información completa
-		async function loadDebts() {
-		    try {
-		        const response = await apiFetch(`${API_BASE}/debts`);
-		        allDebts = await response.json();
-		        
-		        // Separar activas y pagadas
-		        const activeDebts = allDebts.filter(d => d.active);
-		        const paidDebts = allDebts.filter(d => !d.active);
-		        
-		        // Mostrar deudas activas
-		        const debtList = document.getElementById('debtList');
-		        if (activeDebts.length === 0) {
-		            debtList.innerHTML = '<li style="text-align: center; color: #9ca3af;">No active debts. Add your first debt above!</li>';
-		        } else {
-		            debtList.innerHTML = activeDebts.map(debt => {
-		                const progressPercent = ((debt.totalMonths - debt.remainingMonths) / debt.totalMonths * 100).toFixed(1);
-		                return `
-		                <li>
-		                    <div class="debt-header">
-		                        <span class="debt-name">${escapeHtml(debt.name || 'Debt')}</span>
-		                        <span class="debt-status">Active · ${debt.remainingMonths} months left</span>
-		                    </div>
-		                    <div class="debt-details">
-		                        <div class="debt-detail">💰 Total: <strong>$${debt.totalAmount.toFixed(2)}</strong></div>
-		                        <div class="debt-detail">📅 Monthly: <strong>$${debt.monthlyPayment.toFixed(2)}</strong></div>
-		                        <div class="debt-detail">💸 Remaining: <strong>$${debt.remainingAmount?.toFixed(2) || debt.totalAmount.toFixed(2)}</strong></div>
-		                        <div class="debt-detail">📆 Next payment: <strong>${debt.nextPaymentDate || 'N/A'}</strong></div>
-		                        ${debt.interestRate > 0 ? `<div class="debt-detail">📈 Interest: <strong>${debt.interestRate}% APR</strong></div>` : ''}
-		                    </div>
-		                    <div class="debt-progress">
-		                        <div class="progress-bar">
-		                            <div class="progress-fill" style="width: ${progressPercent}%"></div>
-		                        </div>
-		                        <div style="font-size: 11px; color: #6b7280; margin-top: 4px;">
-		                            ${progressPercent}% paid (${debt.totalMonths - debt.remainingMonths}/${debt.totalMonths} months)
-		                        </div>
-		                    </div>
-		                    <div class="debt-actions">
-		                        <button class="btn-pay" onclick="makePayment(${debt.id})">💰 Make Payment</button>
-		                        <button class="btn-history" onclick="showPaymentHistory(${debt.id})">📋 Payment History</button>
-		                    </div>
-		                </li>
-		            `}).join('');
-		        }
-		        
-		        // Mostrar deudas pagadas
-		        const paidDebtList = document.getElementById('paidDebtList');
-		        if (paidDebts.length === 0) {
-		            paidDebtList.innerHTML = '<li style="text-align: center; color: #9ca3af;">No paid debts yet</li>';
-		        } else {
-		            paidDebtList.innerHTML = paidDebts.map(debt => `
-		                <li class="paid">
-		                    <div class="debt-header">
-		                        <span class="debt-name">${escapeHtml(debt.name || 'Debt')}</span>
-		                        <span class="debt-status paid">✓ Paid off</span>
-		                    </div>
-		                    <div class="debt-details">
-		                        <div class="debt-detail">💰 Total: <strong>$${debt.totalAmount.toFixed(2)}</strong></div>
-		                        <div class="debt-detail">📅 Paid on: <strong>${debt.endDate || 'Completed'}</strong></div>
-		                        ${debt.interestRate > 0 ? `<div class="debt-detail">📈 Interest: <strong>${debt.interestRate}% APR</strong></div>` : ''}
-		                    </div>
-		                </li>
-		            `).join('');
-		        }
-		        
-		        // Verificar recordatorios
-		        checkReminders();
-		        
-		        // Update total debt
-		        const total = activeDebts.reduce((sum, debt) => sum + (debt.remainingAmount || debt.totalAmount), 0);
-		        document.getElementById('totalDebt').textContent = `$${total.toFixed(2)}`;
-		        updateBalance();
-		    } catch (error) {
-		        console.error('Error loading debts:', error);
-		    }
-		}
-		
 		async function makePayment(debtId) {
 		    if (confirm('Are you sure you want to record a payment for this debt?')) {
 		        try {
@@ -1131,14 +1053,17 @@
 		async function loadIncomes() {
 		    try {
 		        const response = await apiFetch(`${API_BASE}/incomes`);
-		        allIncomes = await response.json();
-		        displayIncomes(allIncomes);
+		        if (!response.ok) throw new Error('Unable to load incomes');
+                allIncomes = await response.json();
+                reportOverview('Incomes', true);
+		        searchIncomes(false);
 		        
 		        const total = allIncomes.reduce((sum, inc) => sum + inc.amount, 0);
 		        document.getElementById('totalIncome').textContent = `$${total.toFixed(2)}`;
 		        updateBalance();
 		    } catch (error) {
-		        console.error('Error loading incomes:', error);
+		        reportOverview('Incomes', false);
+                console.error('Error loading incomes:', error);
 		    }
 		}
 
@@ -1159,7 +1084,7 @@
 		    }
 		}
 
-		function searchIncomes() {
+		function searchIncomes(announce = true) {
 		    const searchTerm = document.getElementById('incomeSearchInput').value.toLowerCase().trim();
 		    
 		    if (!searchTerm) {
@@ -1175,7 +1100,7 @@
 		    });
 		    
 		    displayIncomes(filteredIncomes);
-		    showToast(`Found ${filteredIncomes.length} income(s) matching "${searchTerm}"`, 'info');
+		    if (announce) showToast(`Found ${filteredIncomes.length} income(s) matching "${searchTerm}"`, 'info');
 		}
 
 		function clearIncomeSearch() {
@@ -1194,7 +1119,9 @@
 		async function loadDebts() {
 		    try {
 		        const response = await apiFetch(`${API_BASE}/debts`);
-		        allDebts = await response.json();
+		        if (!response.ok) throw new Error('Unable to load debts');
+                allDebts = await response.json();
+                reportOverview('Debts', true);
 		        
 		        displayDebts();
 		        checkReminders();
@@ -1205,7 +1132,8 @@
 		        document.getElementById('totalDebt').textContent = `$${total.toFixed(2)}`;
 		        updateBalance();
 		    } catch (error) {
-		        console.error('Error loading debts:', error);
+		        reportOverview('Debts', false);
+                console.error('Error loading debts:', error);
 		    }
 		}
 
@@ -1399,12 +1327,10 @@
 		}
         
         // Balance calculation
-        async function updateBalance() {
-            const totalIncome = parseFloat(document.getElementById('totalIncome').textContent.replace('$', '')) || 0;
-            const totalExpenses = parseFloat(document.getElementById('totalExpenses').textContent.replace('$', '')) || 0;
-            const balance = totalIncome - totalExpenses;
+        function updateBalance() {
+            const balance = sumCents(allIncomes) - sumCents(allExpenses);
             const balanceElement = document.getElementById('totalBalance');
-            balanceElement.textContent = `$${balance.toFixed(2)}`;
+            balanceElement.textContent = `$${(balance / 100).toFixed(2)}`;
             balanceElement.style.color = balance >= 0 ? '#10b981' : '#ef4444';
         }
         
@@ -1452,6 +1378,7 @@
         
         // Auto-refresh every 30 seconds
         setInterval(() => {
+            if (document.hidden) return;
             loadExpenses();
             loadIncomes();
             loadDebts();
@@ -1734,16 +1661,7 @@
 	    });
 	    
 	    // Links de navegación
-	    const navLinks = document.querySelectorAll('.nav-links a');
-	    navLinks.forEach(link => {
-	        link.style.color = isDarkTheme ? '#9ca3af' : palette.complementary;
-	    });
-	    
-	    // Link activo
-	    const activeNavLink = document.querySelector('.nav-links a.active');
-	    if (activeNavLink) {
-	        activeNavLink.style.color = isDarkTheme ? '#ffffff' : palette.primary;
-	    }
+	    document.documentElement.style.setProperty('--section-accent', palette.primary);
 	    
 	    // Inputs y selects
 	    const inputs = document.querySelectorAll('.form-group input, .form-group select, .input-group input');

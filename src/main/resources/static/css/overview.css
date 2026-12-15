@@ -1,0 +1,90 @@
+.dashboard-sections {
+    gap: 4px;
+    padding: 4px;
+    border-radius: 14px;
+    background: rgba(0,0,0,.28);
+}
+.dashboard-sections a {
+    padding: 10px 16px;
+    border-radius: 10px;
+    color: #c4c8cf;
+}
+.dashboard-sections a[aria-current="page"] {
+    background: #fff;
+    color: #111 !important;
+    font-weight: 700;
+    box-shadow: 0 3px 0 var(--section-accent, #93c5fd);
+}
+.dashboard-sections a:focus-visible, .overview :focus-visible {
+    outline: 2px solid white;
+    outline-offset: 3px;
+}
+.overview {
+    padding: clamp(16px, 2vw, 30px);
+    margin-bottom: 18px;
+    background: #131619;
+    border: 1px solid #30353b;
+    border-radius: 22px;
+    font-variant-numeric: tabular-nums;
+    color: #f5f7fa;
+}
+.summary-header, .period-controls, .cash-summary a, .cash-heading, .next-payments a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.summary-header h1 { font-size: 24px; letter-spacing: -.04em; }
+.period-controls { gap: 6px; font-size: 14px; }
+.period-controls output { min-width: 126px; text-align: center; }
+.period-controls button {
+    background: #242930;
+    color: inherit;
+    font: inherit;
+    border: 1px solid #373d45;
+    border-radius: 9px;
+    min-width: 34px;
+    min-height: 36px;
+    padding: 0 10px;
+    cursor: pointer;
+}
+.period-controls button:hover { background: #404852; }
+.summary-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 6%;
+    margin-top: 22px;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+.overview a { text-decoration: none; color: inherit; }
+.overview a:hover { text-decoration: underline; }
+.cash-heading { margin-bottom: 18px; color: #c6cdd5; }
+.cash-heading strong { color: #fff; font-size: clamp(24px, 3vw, 36px); letter-spacing: -.045em; }
+.cash-track { background: #2a3036; border-radius: 8px; margin: 7px 0 15px; overflow: hidden; }
+.cash-track div { height: 7px; width: 0; }
+#income-bar { background: #60d8b5; }
+#expense-bar { background: #ff987f; }
+#top-category, #summary-status, #payment-preview time { color: #b3bfcc; font-size: 13px; }
+#summary-status:not(:empty) { margin-top: 12px; }
+.next-payments a { font-size: 16px; font-weight: 600; padding-bottom: 10px; }
+#payment-preview li {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    border-top: 1px solid #30353b;
+    padding: 9px 0;
+    gap: 4px 12px;
+}
+#payment-preview time { grid-column: 1/-1; }
+#payment-preview .overdue { color: #ff987f; }
+.stats-grid .stat-value { font-size: clamp(20px, 2vw, 28px); overflow-wrap: anywhere; }
+@media (max-width: 768px) {
+    .dashboard-sections a { padding: 10px 9px; font-size: 14px; }
+    .summary-layout { grid-template-columns: minmax(0,1fr); gap: 24px; }
+    .stats-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+    .stats-grid .stat-card { padding: 14px; border-radius: 16px; }
+    .period-controls { font-size: 12px; gap: 4px; }
+    .period-controls output { min-width: 104px; }
+    .period-controls button { padding: 0 6px; }
+}
