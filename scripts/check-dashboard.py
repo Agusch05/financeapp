@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory() as temp:
                 '/incomes': [{amount: 100, date, source: 'Salary'}],
                 '/expenses': [{amount: 12.25, date, description: 'Lunch', category:{name:'Food'}}]
             };
-            return {ok: true, json: async () => data[path.replace(/^null/, '')] || []};
+            return {ok: true, json: async () => data[path.slice(path.lastIndexOf('/'))] || []};
         }
     </script>""")
     page = page.replace('</body>', """
