@@ -1,5 +1,6 @@
 package com.agustin.financeapp.model;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -7,6 +8,8 @@ import java.util.List;
 
 import jakarta.persistence.*;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 @Entity
 @Table(name = "debts")
@@ -35,6 +38,11 @@ public class Debt {
     private boolean active; // Activa o pagada
     private double remainingAmount; // Monto restante por pagar
     
+    // Null preserves the original payment logic for existing and interest-bearing debts.
+    @JsonIgnore
+    @Column(name = "remaining_installment_cents")
+    private Long remainingInstallmentCents;
+
     @OneToMany(mappedBy = "debt", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     @JsonIgnore
     private List<Payment> payments = new ArrayList<>();
@@ -96,6 +104,48 @@ public class Debt {
     public List<Payment> getPayments() { return payments; }
     public void setPayments(List<Payment> payments) { this.payments = payments; }
     
+    public void initializeInterestFreeInstallments() {
+        if (interestRate != 0) {
+            return;
+        }
+        if (!Double.isFinite(totalAmount) || totalAmount <= 0 || totalMonths < 1) {
+            throw new IllegalArgumentException("A positive amount and installment count are required");
+        }
+        long cents;
+        try {
+            cents = BigDecimal.valueOf(totalAmount).movePointRight(2).longValueExact();
+        } catch (ArithmeticException ex) {
+            throw new IllegalArgumentException("The amount must have at most two decimal places");
+        }
+        // Retain exact decimal cents through the legacy double fields and JSON contract.
+        if (cents > 999_999_999_999_999L || cents < totalMonths) {
+            throw new IllegalArgumentException("Use at least one cent per installment and a supported total");
+        }
+        long regular = (cents + totalMonths / 2L) / totalMonths;
+        if (totalMonths > 1) {
+            regular = Math.min(regular, (cents - 1) / (totalMonths - 1));
+        }
+        monthlyPayment = toAmount(regular);
+        remainingMonths = totalMonths;
+        remainingAmount = toAmount(cents);
+        remainingInstallmentCents = cents;
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    public Double getNextInstallmentAmount() {
+        return remainingInstallmentCents != null && active ? toAmount(nextInstallmentCents()) : null;
+    }
+
+    private long nextInstallmentCents() {
+        return remainingMonths == 1 ? remainingInstallmentCents
+                : BigDecimal.valueOf(monthlyPayment).movePointRight(2).longValueExact();
+    }
+
+    private static double toAmount(long cents) {
+        return BigDecimal.valueOf(cents, 2).doubleValue();
+    }
+
     // Método para procesar un pago
     public void processPayment() {
         if (!active) {
@@ -107,8 +157,13 @@ public class Debt {
             return;
         }
         
-        this.remainingMonths--;
-        this.remainingAmount -= this.monthlyPayment;
+        if (remainingInstallmentCents != null) {
+            remainingInstallmentCents -= nextInstallmentCents();
+            remainingAmount = toAmount(remainingInstallmentCents);
+        } else {
+            remainingAmount -= monthlyPayment;
+        }
+        remainingMonths--;
         
         if (remainingMonths <= 0 || remainingAmount <= 0) {
             this.active = false;

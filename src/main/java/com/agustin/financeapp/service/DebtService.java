@@ -5,8 +5,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.agustin.financeapp.model.Debt;
 import com.agustin.financeapp.model.Payment;
@@ -45,6 +47,11 @@ public class DebtService {
     }
     
     public Debt addDebt(Debt debt) {
+        try {
+            debt.initializeInterestFreeInstallments();
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
+        }
         debt.setActive(true);
         debt.setNextPaymentDate(debt.getStartDate().plusMonths(1));
         debt.setId(null);
@@ -53,7 +60,7 @@ public class DebtService {
     }
     
     public Debt makePayment(Long debtId) {
-        Optional<Debt> optionalDebt = debtRepository.findByIdAndUserId(debtId, users.current().getId());
+        Optional<Debt> optionalDebt = debtRepository.findForPayment(debtId, users.current().getId());
         if (optionalDebt.isEmpty()) {
             throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND);
         }
@@ -66,8 +73,9 @@ public class DebtService {
         
         int monthNumber = debt.getTotalMonths() - debt.getRemainingMonths() + 1;
         
+        Double nextAmount = debt.getNextInstallmentAmount();
         Payment payment = new Payment(
-            debt.getMonthlyPayment(),
+            nextAmount != null ? nextAmount : debt.getMonthlyPayment(),
             LocalDate.now(),
             monthNumber,
             debt

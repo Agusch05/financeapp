@@ -1,6 +1,7 @@
 """Exercise two isolated sessions against the disposable CI database."""
 import json
 import sys
+from decimal import Decimal
 from http.cookiejar import CookieJar
 from urllib import parse, request, error
 
@@ -45,3 +46,31 @@ if first:
     call(alice, '/incomes', {'source': 'CI fixture', 'amount': 12, 'date': '2026-01-01'})
 assert [i['source'] for i in call(alice, '/incomes')] == ['CI fixture']
 assert call(bob, '/incomes') == []
+
+
+def cents(amount):
+    return Decimal(str(amount)).quantize(Decimal('0.01'))
+
+if first:
+    debt = call(alice, '/debts', {
+        'name': 'CI installment fixture', 'totalAmount': 100, 'monthlyPayment': 100 / 3,
+        'totalMonths': 3, 'remainingMonths': 3, 'remainingAmount': 100,
+        'interestRate': 0, 'startDate': '2028-01-31',
+    })
+    assert cents(debt['nextInstallmentAmount']) == Decimal('33.33')
+    debt = call(alice, f"/debts/{debt['id']}/pay", {})
+    assert cents(debt['remainingAmount']) == Decimal('66.67')
+    assert debt['nextPaymentDate'] == '2028-03-31'
+else:
+    debt, = call(alice, '/debts')
+    assert debt['remainingMonths'] == 2
+    assert cents(debt['remainingAmount']) == Decimal('66.67')
+    path = f"/debts/{debt['id']}"
+    debt = call(alice, path + '/pay', {})
+    assert cents(debt['nextInstallmentAmount']) == Decimal('33.34')
+    debt = call(alice, path + '/pay', {})
+    assert not debt['active'] and debt['remainingAmount'] == 0
+    payments = sorted(call(alice, path + '/payments'), key=lambda payment: payment['monthNumber'])
+    amounts = [cents(payment['amount']) for payment in payments]
+    assert amounts == list(map(Decimal, ('33.33', '33.33', '33.34')))
+    assert sum(amounts) == Decimal('100.00')

@@ -74,4 +74,62 @@ class DebtTest {
 
         assertEquals(LocalDate.of(2027, 2, 28), debt.getNextPaymentDate());
     }
+
+    @Test
+    void settlesTheLastInterestFreeInstallmentToTheCent() {
+        Debt debt = new Debt("Cuotas", 100, 100.0 / 3, 3, 0, LocalDate.of(2028, 1, 31), null);
+        debt.initializeInterestFreeInstallments();
+        assertEquals(33.33, debt.getNextInstallmentAmount());
+        debt.processPayment();
+        assertEquals(66.67, debt.getRemainingAmount());
+        assertEquals(LocalDate.of(2028, 3, 31), debt.getNextPaymentDate());
+        assertEquals(33.33, debt.getNextInstallmentAmount());
+        debt.processPayment();
+        assertEquals(33.34, debt.getRemainingAmount());
+        assertEquals(33.34, debt.getNextInstallmentAmount());
+        debt.processPayment();
+        assertEquals(0.0, debt.getRemainingAmount());
+        assertFalse(debt.isActive());
+        assertEquals(null, debt.getNextInstallmentAmount());
+    }
+
+    @Test
+    void handlesExactAndSmallInstallmentsWithoutClosingEarly() {
+        Debt exact = new Debt("Exacta", .30, .10, 3, 0, LocalDate.of(2028, 1, 1), null);
+        exact.initializeInterestFreeInstallments();
+        exact.processPayment();
+        exact.processPayment();
+        assertEquals(.10, exact.getNextInstallmentAmount());
+
+        Debt small = new Debt("Pequeña", .06, .02, 4, 0, LocalDate.of(2028, 1, 1), null);
+        small.initializeInterestFreeInstallments();
+        for (int i = 0; i < 3; i++) {
+            assertEquals(.01, small.getNextInstallmentAmount());
+            small.processPayment();
+        }
+        assertEquals(.03, small.getNextInstallmentAmount());
+        assertTrue(small.isActive());
+    }
+
+    @Test
+    void rejectsAmountsThatCannotMakePositiveCentInstallments() {
+        for (double amount : new double[] { 0, -1, .02, 10.001, Double.NaN, 1e13 }) {
+            Debt debt = new Debt("Inválida", amount, 0, 3, 0, LocalDate.of(2028, 1, 1), null);
+            assertThrows(IllegalArgumentException.class, debt::initializeInterestFreeInstallments);
+        }
+    }
+
+    @Test
+    void leavesExistingAndInterestBearingSchedulesUnchanged() {
+        Debt existing = new Debt("Existente", 100, 100.0 / 3, 3, 0, LocalDate.of(2028, 1, 1), null);
+        Debt interest = new Debt("Con interés", 100, 34.0022, 3, 12, LocalDate.of(2028, 1, 1), null);
+        interest.initializeInterestFreeInstallments();
+        for (Debt debt : new Debt[] { existing, interest }) {
+            double regular = debt.getMonthlyPayment();
+            debt.processPayment();
+            assertEquals(null, debt.getNextInstallmentAmount());
+            assertEquals(regular, debt.getMonthlyPayment());
+            assertEquals(100 - regular, debt.getRemainingAmount());
+        }
+    }
 }

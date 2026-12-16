@@ -251,6 +251,10 @@
 			                    <span style="color: #9ca3af; font-size: 12px;">CALCULATED MONTHLY PAYMENT</span>
 			                    <div style="font-size: 24px; font-weight: bold; color: #10b981;" id="calculatedMonthlyPayment">$0.00</div>
 			                </div>
+                            <div id="finalInstallmentPreview" hidden>
+                                <span style="color: #9ca3af; font-size: 12px;">FINAL INSTALLMENT</span>
+                                <div id="finalInstallmentAmount"></div>
+                            </div>
 			                <div>
 			                    <span style="color: #9ca3af; font-size: 12px;">TOTAL TO PAY</span>
 			                    <div style="font-size: 18px; font-weight: bold; color: #fff;" id="totalToPay">$0.00</div>
@@ -848,13 +852,29 @@
         }
         
         // Debts - Enhanced version
+        function interestFreeInstallments(amount, months) {
+            const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(String(amount));
+            if (!match || !Number.isInteger(months) || months < 1 || months > 2147483647) return null;
+            const cents = Number(match[1]) * 100 + Number((match[2] || '').padEnd(2, '0'));
+            if (cents < months || cents > 999999999999999) return null;
+            const rounded = Math.floor((cents + Math.floor(months / 2)) / months);
+            const regular = months === 1 ? cents : Math.min(rounded, Math.floor((cents - 1) / (months - 1)));
+            return { regular: regular / 100, final: (cents - regular * (months - 1)) / 100 };
+        }
+
 		// Función para calcular el pago mensual (fórmula de amortización)
 		function calculateMonthlyPayment() {
 		    const totalAmount = parseFloat(document.getElementById('debtAmount').value) || 0;
 		    const totalMonths = parseInt(document.getElementById('totalMonths').value) || 0;
 		    const interestRate = parseFloat(document.getElementById('interestRate').value) || 0;
 		    
-		    if (totalAmount <= 0 || totalMonths <= 0) {
+            const schedule = interestRate === 0 ? interestFreeInstallments(totalAmount, totalMonths) : null;
+            const finalPreview = document.getElementById('finalInstallmentPreview');
+            finalPreview.hidden = !schedule || schedule.regular === schedule.final;
+            document.getElementById('finalInstallmentAmount').textContent =
+                finalPreview.hidden ? '' : `$${schedule.final.toFixed(2)}`;
+
+		    if (totalAmount <= 0 || totalMonths <= 0 || (interestRate === 0 && !schedule)) {
 		        document.getElementById('calculatedMonthlyPayment').textContent = '$0.00';
 		        document.getElementById('totalToPay').textContent = '$0.00';
 		        document.getElementById('totalInterest').textContent = '$0.00';
@@ -866,8 +886,7 @@
 		    let totalInterestAmount;
 		    
 		    if (interestRate === 0) {
-		        // Sin interés: pago mensual = total / meses
-		        monthlyPayment = totalAmount / totalMonths;
+		        monthlyPayment = schedule.regular;
 		        totalToPay = totalAmount;
 		        totalInterestAmount = 0;
 		    } else {
@@ -926,8 +945,12 @@
 		    let monthlyPayment;
 		    
 		    if (interestRate === 0) {
-		        // Sin interés: pago mensual = total / meses
-		        monthlyPayment = totalAmount / totalMonths;
+                const schedule = interestFreeInstallments(totalAmount, totalMonths);
+                if (!schedule) {
+                    alert('Enter an amount with at most two decimal places and at least one cent per installment');
+                    return;
+                }
+                monthlyPayment = schedule.regular;
 		    } else {
 		        // Con interés: fórmula de amortización
 		        const monthlyRate = (interestRate / 100) / 12;
@@ -972,6 +995,8 @@
 		            document.getElementById('calculatedMonthlyPayment').textContent = '$0.00';
 		            document.getElementById('totalToPay').textContent = '$0.00';
 		            document.getElementById('totalInterest').textContent = '$0.00';
+                document.getElementById('finalInstallmentPreview').hidden = true;
+                document.getElementById('finalInstallmentAmount').textContent = '';
 		            
 		            loadDebts();
 		            showToast('Debt added successfully!', 'success');
@@ -1184,7 +1209,7 @@
 		                </div>
 		                <div class="debt-details">
 		                    <div class="debt-detail">💰 Total: <strong>$${debt.totalAmount.toFixed(2)}</strong></div>
-		                    <div class="debt-detail">📅 Monthly: <strong>$${debt.monthlyPayment.toFixed(2)}</strong></div>
+		                    <div class="debt-detail">📅 Next payment amount: <strong>$${(debt.nextInstallmentAmount ?? debt.monthlyPayment).toFixed(2)}</strong></div>
 		                    <div class="debt-detail">💸 Remaining: <strong>$${debt.remainingAmount?.toFixed(2) || debt.totalAmount.toFixed(2)}</strong></div>
 		                    <div class="debt-detail">📆 Next payment: <strong>${debt.nextPaymentDate || 'N/A'}</strong></div>
 		                    ${debt.interestRate > 0 ? `<div class="debt-detail">📈 Interest: <strong>${debt.interestRate}% APR</strong></div>` : ''}
@@ -1295,7 +1320,7 @@
 		            const reminderMessage = document.getElementById('reminderMessage');
 		            
 		            if (debtsWithReminder.length === 1) {
-		                reminderMessage.textContent = `⏰ Reminder: You have a payment due soon for "${debtsWithReminder[0].name}". Next payment: $${debtsWithReminder[0].monthlyPayment} on ${debtsWithReminder[0].nextPaymentDate}`;
+		                reminderMessage.textContent = `⏰ Reminder: You have a payment due soon for "${debtsWithReminder[0].name}". Next payment: $${(debtsWithReminder[0].nextInstallmentAmount ?? debtsWithReminder[0].monthlyPayment).toFixed(2)} on ${debtsWithReminder[0].nextPaymentDate}`;
 		            } else {
 		                reminderMessage.textContent = `⏰ Reminder: You have ${debtsWithReminder.length} payments due soon! Check your active debts.`;
 		            }

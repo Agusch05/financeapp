@@ -82,3 +82,23 @@ test('continues rejecting zero and negative amounts before submitting', async ()
         assert.equal(d.alerts.length, 1);
     }
 });
+
+test('shows and submits the reconciled interest-free installment preview', async () => {
+    const d = dashboard({ ...form, debtAmount: '100', totalMonths: '3' });
+    d.context.calculateMonthlyPayment();
+    assert.equal(d.elements.get('calculatedMonthlyPayment').textContent, '$33.33');
+    assert.equal(d.elements.get('finalInstallmentPreview').hidden, false);
+    assert.equal(d.elements.get('finalInstallmentAmount').textContent, '$33.34');
+    await d.context.addDebt();
+    assert.equal(d.debts[0].monthlyPayment, 33.33);
+    assert.equal(d.elements.get('finalInstallmentPreview').hidden, true);
+});
+
+test('does not submit amounts that cannot make positive cent installments', async () => {
+    for (const debtAmount of ['0.02', '10.001']) {
+        const d = dashboard({ ...form, debtAmount, totalMonths: '3' });
+        await d.context.addDebt();
+        assert.equal(d.debts.length, 0);
+        assert.equal(d.alerts.length, 1);
+    }
+});
