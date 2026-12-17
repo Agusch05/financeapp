@@ -92,7 +92,7 @@ function initProfileCalendar() {
             debts.forEach(d => {
                 if (d.active) {
                     add(d.startDate, 'debt', 'Debt opened', d.name, d.totalAmount);
-                    add(d.nextPaymentDate, 'debt', 'Payment due', d.name, d.monthlyPayment);
+                    add(d.nextPaymentDate, 'debt', 'Payment due', d.name, d.nextInstallmentAmount ?? d.monthlyPayment);
                 } else add(d.endDate, 'debt', 'Debt paid', d.name, d.totalAmount);
             });
             entries = next;

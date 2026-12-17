@@ -22,7 +22,7 @@ bash mvnw clean verify
 
 En Windows, el equivalente es `mvnw.cmd clean verify` en CMD. El pipeline [Verify deployment](.github/workflows/verify-deployment.yml) usa Docker y un PostgreSQL descartable; comprueba que dos cuentas estén aisladas y que sus registros persistan tras un reinicio.
 
-Para las pruebas de fechas del dashboard, con Node.js 22 o posterior: `node --test src/test/js/dashboard-dates.test.cjs`. Usan datos sintéticos y no precisan levantar la app.
+Para las pruebas del dashboard y de la agenda de Perfil, con Node.js 22 o posterior: `node --test src/test/js/*.test.cjs`. Usan datos sintéticos y no precisan levantar la app.
 
 ## Entender el despliegue con Render y Neon
 

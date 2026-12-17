@@ -38,7 +38,7 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Test dashboard dates
-        run: node --test src/test/js/dashboard-dates.test.cjs
+      - name: Test dashboard and Profile dates
+        run: node --test src/test/js/*.test.cjs
       - name: Check dashboard navigation and monthly summary in Chrome
         run: python3 scripts/check-dashboard.py

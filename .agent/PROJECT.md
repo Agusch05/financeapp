@@ -5,7 +5,7 @@
 - Java **21**, Spring Boot **4.0.3** (`pom.xml`), Spring MVC, Spring Data JPA/Hibernate y persistencia H2 en memoria (local) o PostgreSQL (perfil prod).
 - Maven Wrapper 3.9.12. Usar `bash mvnw test`, `bash mvnw clean verify` o `bash mvnw spring-boot:run`; en Windows, `mvnw.cmd`. Se necesita JDK 21, incluido `javac`. El wrapper Unix no tiene bit de ejecución en la base auditada.
 - El frontend se sirve desde `src/main/resources/static/`: HTML, CSS, JavaScript sin framework y Chart.js. Para el uso local, abrir <http://localhost:8080/>. No hay build de frontend ni linter configurado.
-- CI: [Verify deployment](../.github/workflows/verify-deployment.yml) construye la imagen Docker y ejecuta una prueba de aislamiento y persistencia con PostgreSQL descartable. El mismo workflow ejecuta las pruebas JS del dashboard en un job independiente de Node 24. No hay scripts de cobertura configurados. El despliegue manual con Render y Neon está descrito en el [README](../README.md).
+- CI: [Verify deployment](../.github/workflows/verify-deployment.yml) construye la imagen Docker y ejecuta una prueba de aislamiento y persistencia con PostgreSQL descartable. El mismo workflow ejecuta las pruebas JS del dashboard y de la agenda de Perfil mediante `node --test src/test/js/*.test.cjs` en un job independiente de Node 24. No hay scripts de cobertura configurados. El despliegue manual con Render y Neon está descrito en el [README](../README.md).
 
 ## Estructura y funciones
 
