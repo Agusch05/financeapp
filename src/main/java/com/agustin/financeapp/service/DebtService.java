@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.agustin.financeapp.model.Debt;
+import com.agustin.financeapp.model.InterestInstallmentPlan;
 import com.agustin.financeapp.model.Payment;
 import com.agustin.financeapp.repository.DebtRepository;
 import com.agustin.financeapp.repository.PaymentRepository;
@@ -46,9 +47,17 @@ public class DebtService {
             .collect(Collectors.toList());
     }
     
+    public InterestInstallmentPlan previewInterestInstallments(double amount, int months, double annualRate) {
+        try {
+            return InterestInstallmentPlan.calculate(amount, months, annualRate);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
+        }
+    }
+
     public Debt addDebt(Debt debt) {
         try {
-            debt.initializeInterestFreeInstallments();
+            debt.initializeInstallments();
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }

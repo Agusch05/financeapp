@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.web.bind.annotation.*;
 
 import com.agustin.financeapp.model.Debt;
+import com.agustin.financeapp.model.InterestInstallmentPlan;
 import com.agustin.financeapp.model.Payment;
 import com.agustin.financeapp.service.DebtService;
 
@@ -23,6 +24,13 @@ public class DebtController {
         return debtService.getAllDebts();
     }
     
+    public record InstallmentPreviewRequest(double amount, int months, double annualRate) {}
+
+    @PostMapping("/installment-preview")
+    public InterestInstallmentPlan previewInterestInstallments(@RequestBody InstallmentPreviewRequest request) {
+        return debtService.previewInterestInstallments(request.amount(), request.months(), request.annualRate());
+    }
+
     @GetMapping("/active")
     public List<Debt> getActiveDebts() {
         return debtService.getActiveDebts();

@@ -38,7 +38,7 @@ public class Debt {
     private boolean active; // Activa o pagada
     private double remainingAmount; // Monto restante por pagar
     
-    // Null preserves the original payment logic for existing and interest-bearing debts.
+    // Null preserves the original payment logic for debts created by older versions.
     @JsonIgnore
     @Column(name = "remaining_installment_cents")
     private Long remainingInstallmentCents;
@@ -129,6 +129,18 @@ public class Debt {
         remainingMonths = totalMonths;
         remainingAmount = toAmount(cents);
         remainingInstallmentCents = cents;
+    }
+
+    public void initializeInstallments() {
+        if (interestRate == 0) {
+            initializeInterestFreeInstallments();
+            return;
+        }
+        InterestInstallmentPlan plan = InterestInstallmentPlan.calculate(totalAmount, totalMonths, interestRate);
+        monthlyPayment = toAmount(plan.regularCents());
+        remainingMonths = totalMonths;
+        remainingAmount = toAmount(plan.totalCents());
+        remainingInstallmentCents = plan.totalCents();
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)

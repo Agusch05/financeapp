@@ -8,7 +8,7 @@ process.env.TZ = 'America/Montevideo';
 const html = readFileSync(join(__dirname, '../../main/resources/static/dashboard.html'), 'utf8');
 const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 
-function dashboard(values = {}) {
+function dashboard(values = {}, preview) {
     const elements = new Map();
     const ready = [];
     const debts = [];
@@ -34,6 +34,7 @@ function dashboard(values = {}) {
             }
         },
         apiFetch: async (url, options) => {
+            if (preview && url.endsWith('/installment-preview')) return preview(JSON.parse(options.body));
             if (options?.method === 'POST') debts.push(JSON.parse(options.body));
             return { ok: true, json: async () => ({ name: 'Test' }) };
         },
@@ -101,4 +102,31 @@ test('does not submit amounts that cannot make positive cent installments', asyn
         assert.equal(d.debts.length, 0);
         assert.equal(d.alerts.length, 1);
     }
+});
+
+test('shows the server plan for an interest-bearing debt and saves only user inputs for its plan', async () => {
+    const d = dashboard({ ...form, debtAmount: '100', totalMonths: '3', interestRate: '12' }, input => {
+        assert.deepEqual(input, {amount: 100, months: 3, annualRate: 12});
+        return { ok: true, json: async () => ({regularCents: 3400, finalCents: 3401, totalCents: 10201}) };
+    });
+    await d.context.calculateMonthlyPayment();
+    assert.equal(d.elements.get('totalToPay').textContent, '$102.01');
+    assert.equal(d.elements.get('totalInterest').textContent, '$2.01');
+    assert.equal(d.elements.get('finalInstallmentAmount').textContent, '$34.01');
+    await d.context.addDebt();
+    assert.equal(d.debts[0].monthlyPayment, undefined);
+    assert.equal(d.debts[0].interestRate, 12);
+});
+
+test('ignores an older interest preview if the form has since changed', async () => {
+    let resolve;
+    const d = dashboard({ ...form, debtAmount: '100', totalMonths: '3', interestRate: '12' },
+        () => new Promise(done => { resolve = done; }));
+    const prior = d.context.calculateMonthlyPayment();
+    d.elements.get('interestRate').value = '0';
+    await d.context.calculateMonthlyPayment();
+    resolve({ ok: true, json: async () => ({regularCents: 3400, finalCents: 3401, totalCents: 10201}) });
+    await prior;
+    assert.equal(d.elements.get('totalToPay').textContent, '$100.00');
+    assert.equal(d.elements.get('finalInstallmentAmount').textContent, '$33.34');
 });

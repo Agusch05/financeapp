@@ -74,3 +74,34 @@ else:
     amounts = [cents(payment['amount']) for payment in payments]
     assert amounts == list(map(Decimal, ('33.33', '33.33', '33.34')))
     assert sum(amounts) == Decimal('100.00')
+
+# Keep a separate account for the new interest-bearing fixed repayment plan.
+borrower = account('interest-fixture', first)
+if first:
+    quote_path = '/debts/installment-preview'
+    quote = call(borrower, quote_path, {'amount': 100, 'months': 3, 'annualRate': 12})
+    assert quote == {'totalCents': 10201, 'regularCents': 3400, 'finalCents': 3401}
+    payload = {'name': 'CI interest fixture', 'totalAmount': 100, 'monthlyPayment': 1,
+               'totalMonths': 3, 'remainingMonths': 1, 'remainingAmount': 1,
+               'interestRate': 12, 'startDate': '2028-01-31'}
+    call(borrower, '/debts', {**payload, 'interestRate': -12}, expected=400)
+    debt = call(borrower, '/debts', payload)
+    assert cents(debt['remainingAmount']) == Decimal('102.01')
+    assert cents(debt['nextInstallmentAmount']) == Decimal('34.00')
+    debt = call(borrower, f"/debts/{debt['id']}/pay", {})
+    assert cents(debt['remainingAmount']) == Decimal('68.01')
+    assert debt['nextPaymentDate'] == '2028-03-31'
+else:
+    debt, = call(borrower, '/debts')
+    assert debt['remainingMonths'] == 2
+    assert cents(debt['remainingAmount']) == Decimal('68.01')
+    path = f"/debts/{debt['id']}"
+    debt = call(borrower, path + '/pay', {})
+    assert cents(debt['remainingAmount']) == Decimal('34.01')
+    assert cents(debt['nextInstallmentAmount']) == Decimal('34.01')
+    debt = call(borrower, path + '/pay', {})
+    assert not debt['active'] and debt['remainingAmount'] == 0
+    payments = sorted(call(borrower, path + '/payments'), key=lambda payment: payment['monthNumber'])
+    amounts = [cents(payment['amount']) for payment in payments]
+    assert amounts == list(map(Decimal, ('34.00', '34.00', '34.01')))
+    assert sum(amounts) == Decimal('102.01')

@@ -248,7 +248,7 @@
 			        <div style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(16, 185, 129, 0.05)); border-radius: 12px; padding: 15px; margin: 15px 0;">
 			            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
 			                <div>
-			                    <span style="color: #9ca3af; font-size: 12px;">CALCULATED MONTHLY PAYMENT</span>
+			                    <span style="color: #9ca3af; font-size: 12px;">REGULAR MONTHLY PAYMENT</span>
 			                    <div style="font-size: 24px; font-weight: bold; color: #10b981;" id="calculatedMonthlyPayment">$0.00</div>
 			                </div>
                             <div id="finalInstallmentPreview" hidden>
@@ -266,6 +266,7 @@
 			            </div>
 			        </div>
 			        
+                <p id="installmentPreviewStatus" role="status" class="muted"></p>
 			        <button class="btn-primary" onclick="addDebt()">Add Debt</button>
 			    </div>
 			
@@ -862,62 +863,59 @@
             return { regular: regular / 100, final: (cents - regular * (months - 1)) / 100 };
         }
 
-		// Función para calcular el pago mensual (fórmula de amortización)
-		function calculateMonthlyPayment() {
-		    const totalAmount = parseFloat(document.getElementById('debtAmount').value) || 0;
-		    const totalMonths = parseInt(document.getElementById('totalMonths').value) || 0;
-		    const interestRate = parseFloat(document.getElementById('interestRate').value) || 0;
-		    
-            const schedule = interestRate === 0 ? interestFreeInstallments(totalAmount, totalMonths) : null;
-            const finalPreview = document.getElementById('finalInstallmentPreview');
-            finalPreview.hidden = !schedule || schedule.regular === schedule.final;
-            document.getElementById('finalInstallmentAmount').textContent =
-                finalPreview.hidden ? '' : `$${schedule.final.toFixed(2)}`;
+        let previewVersion = 0;
 
-		    if (totalAmount <= 0 || totalMonths <= 0 || (interestRate === 0 && !schedule)) {
-		        document.getElementById('calculatedMonthlyPayment').textContent = '$0.00';
-		        document.getElementById('totalToPay').textContent = '$0.00';
-		        document.getElementById('totalInterest').textContent = '$0.00';
-		        return 0;
-		    }
-		    
-		    let monthlyPayment;
-		    let totalToPay;
-		    let totalInterestAmount;
-		    
-		    if (interestRate === 0) {
-		        monthlyPayment = schedule.regular;
-		        totalToPay = totalAmount;
-		        totalInterestAmount = 0;
-		    } else {
-		        // Con interés: usar fórmula de amortización
-		        const monthlyRate = (interestRate / 100) / 12;
-		        
-		        if (monthlyRate === 0) {
-		            monthlyPayment = totalAmount / totalMonths;
-		        } else {
-		            // Fórmula: P = (r * PV) / (1 - (1 + r)^-n)
-		            monthlyPayment = (monthlyRate * totalAmount) / (1 - Math.pow(1 + monthlyRate, -totalMonths));
-		        }
-		        
-		        totalToPay = monthlyPayment * totalMonths;
-		        totalInterestAmount = totalToPay - totalAmount;
-		    }
-		    
-		    // Actualizar displays
-		    document.getElementById('calculatedMonthlyPayment').textContent = `$${monthlyPayment.toFixed(2)}`;
-		    document.getElementById('totalToPay').textContent = `$${totalToPay.toFixed(2)}`;
-		    document.getElementById('totalInterest').textContent = `$${totalInterestAmount.toFixed(2)}`;
-		    
-		    return monthlyPayment;
-		}
-		
+        function renderInstallmentPreview(regular = 0, final = 0, total = 0, interest = 0) {
+            const showFinal = regular !== final;
+            document.getElementById('finalInstallmentPreview').hidden = !showFinal;
+            document.getElementById('finalInstallmentAmount').textContent =
+                showFinal ? `$${final.toFixed(2)}` : '';
+            document.getElementById('calculatedMonthlyPayment').textContent = `$${regular.toFixed(2)}`;
+            document.getElementById('totalToPay').textContent = `$${total.toFixed(2)}`;
+            document.getElementById('totalInterest').textContent = `$${interest.toFixed(2)}`;
+        }
+
+        async function calculateMonthlyPayment() {
+            const version = ++previewVersion;
+            const amount = Number(document.getElementById('debtAmount').value);
+            const months = Number(document.getElementById('totalMonths').value);
+            const annualRate = Number(document.getElementById('interestRate').value);
+            const status = document.getElementById('installmentPreviewStatus');
+            status.textContent = '';
+            renderInstallmentPreview();
+            if (!(amount > 0) || !Number.isInteger(months) || months < 1) return;
+            if (annualRate === 0) {
+                const plan = interestFreeInstallments(amount, months);
+                if (plan) renderInstallmentPreview(plan.regular, plan.final, amount);
+                return;
+            }
+
+            status.textContent = 'Calculating installments…';
+            try {
+                const response = await apiFetch(`${API_BASE}/debts/installment-preview`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ amount, months, annualRate })
+                });
+                if (!response.ok) throw new Error('Preview unavailable');
+                const plan = await response.json();
+                if (version !== previewVersion) return;
+                renderInstallmentPreview(plan.regularCents / 100, plan.finalCents / 100,
+                    plan.totalCents / 100, (plan.totalCents - Math.round(amount * 100)) / 100);
+                status.textContent = '';
+            } catch {
+                if (version === previewVersion) {
+                    status.textContent = 'Could not calculate installments. Check the amount, rate and number of months.';
+                }
+            }
+        }
+
 		// Función mejorada para agregar deuda (sin pedir monthly payment)
 		async function addDebt() {
 		    const name = document.getElementById('debtName').value.trim();
 		    const totalAmount = parseFloat(document.getElementById('debtAmount').value);
-		    const totalMonths = parseInt(document.getElementById('totalMonths').value);
-		    let interestRate = parseFloat(document.getElementById('interestRate').value); // Convertir a número
+		    const totalMonths = Number(document.getElementById('totalMonths').value);
+		    const interestRate = Number(document.getElementById('interestRate').value);
 		    const startDate = document.getElementById('debtStartDate').value || localDateValue();
 		    
 		    // Validaciones
@@ -931,32 +929,27 @@
 		        return;
 		    }
 		    
-		    if (isNaN(totalMonths) || totalMonths <= 0) {
+		    if (!Number.isInteger(totalMonths) || totalMonths <= 0) {
 		        alert('Please enter valid total months');
 		        return;
 		    }
 		    
-		    // Si interestRate es NaN (campo vacío), establecer a 0
-		    if (isNaN(interestRate)) {
-		        interestRate = 0;
-		    }
-		    
-		    // Calcular el pago mensual
-		    let monthlyPayment;
-		    
-		    if (interestRate === 0) {
+            if (!Number.isFinite(interestRate) || interestRate < 0) {
+                alert('Please enter a non-negative interest rate');
+                return;
+            }
+
+            // The server calculates and persists the binding amounts for interest-bearing plans.
+            let monthlyPayment;
+            if (interestRate === 0) {
                 const schedule = interestFreeInstallments(totalAmount, totalMonths);
                 if (!schedule) {
                     alert('Enter an amount with at most two decimal places and at least one cent per installment');
                     return;
                 }
                 monthlyPayment = schedule.regular;
-		    } else {
-		        // Con interés: fórmula de amortización
-		        const monthlyRate = (interestRate / 100) / 12;
-		        monthlyPayment = (monthlyRate * totalAmount) / (1 - Math.pow(1 + monthlyRate, -totalMonths));
-		    }
-		    
+            }
+
 		    const endDate = estimatedDebtEndDate(startDate, totalMonths);
 		    if (!endDate) {
 		        alert('Please enter a valid start date and number of months');
@@ -991,13 +984,8 @@
 		            document.getElementById('interestRate').value = '';
 		            document.getElementById('debtStartDate').value = '';
 		            
-		            // Resetear displays
-		            document.getElementById('calculatedMonthlyPayment').textContent = '$0.00';
-		            document.getElementById('totalToPay').textContent = '$0.00';
-		            document.getElementById('totalInterest').textContent = '$0.00';
-                document.getElementById('finalInstallmentPreview').hidden = true;
-                document.getElementById('finalInstallmentAmount').textContent = '';
-		            
+                calculateMonthlyPayment();
+
 		            loadDebts();
 		            showToast('Debt added successfully!', 'success');
 		        } else {
@@ -1208,9 +1196,9 @@
 		                    <span class="debt-status">Active · ${debt.remainingMonths} months left</span>
 		                </div>
 		                <div class="debt-details">
-		                    <div class="debt-detail">💰 Total: <strong>$${debt.totalAmount.toFixed(2)}</strong></div>
+		                    <div class="debt-detail">💰 Original amount: <strong>$${debt.totalAmount.toFixed(2)}</strong></div>
 		                    <div class="debt-detail">📅 Next payment amount: <strong>$${(debt.nextInstallmentAmount ?? debt.monthlyPayment).toFixed(2)}</strong></div>
-		                    <div class="debt-detail">💸 Remaining: <strong>$${debt.remainingAmount?.toFixed(2) || debt.totalAmount.toFixed(2)}</strong></div>
+		                    <div class="debt-detail">💸 ${debt.interestRate > 0 && debt.nextInstallmentAmount != null ? "Remaining incl. interest" : "Remaining"}: <strong>$${(debt.remainingAmount ?? debt.totalAmount).toFixed(2)}</strong></div>
 		                    <div class="debt-detail">📆 Next payment: <strong>${debt.nextPaymentDate || 'N/A'}</strong></div>
 		                    ${debt.interestRate > 0 ? `<div class="debt-detail">📈 Interest: <strong>${debt.interestRate}% APR</strong></div>` : ''}
 		                </div>
