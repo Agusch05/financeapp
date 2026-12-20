@@ -49,6 +49,7 @@ public class ExpenseService {
 
     public Expense update(Long id, Expense input) {
         Expense stored = requireOwned(id);
+        TransactionAmount.requirePositive(input.getAmount());
         applyCategory(input);
         stored.setCategory(input.getCategory());
         stored.setDate(input.getDate());
@@ -58,6 +59,7 @@ public class ExpenseService {
     }
 
     public Expense save(Expense expense) {
+        TransactionAmount.requirePositive(expense.getAmount());
         applyCategory(expense);
         expense.setId(null);
         expense.setUser(users.current());

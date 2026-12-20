@@ -35,14 +35,14 @@ function dashboard(values = {}, preview) {
         },
         apiFetch: async (url, options) => {
             if (preview && url.endsWith('/installment-preview')) return preview(JSON.parse(options.body));
-            if (options?.method === 'POST') debts.push(JSON.parse(options.body));
+            if (['POST', 'PUT'].includes(options?.method)) debts.push(JSON.parse(options.body));
             return { ok: true, json: async () => ({ name: 'Test' }) };
         },
         alert: message => alerts.push(message)
     });
 
     vm.runInContext(script, context);
-    for (const fn of ['setupTabs', 'loadCategories', 'loadExpenses', 'loadIncomes', 'loadDebts', 'showToast']) {
+    for (const fn of ['setupTabs', 'loadCategories', 'loadExpenses', 'loadIncomes', 'loadDebts', 'closeEditModal', 'showToast']) {
         context[fn] = () => {};
     }
     return { context, elements, ready, debts, alerts };
@@ -129,4 +129,20 @@ test('ignores an older interest preview if the form has since changed', async ()
     await prior;
     assert.equal(d.elements.get('totalToPay').textContent, '$100.00');
     assert.equal(d.elements.get('finalInstallmentAmount').textContent, '$33.34');
+});
+
+test('rejects a nonpositive edited expense without sending the update', async () => {
+    for (const amount of ['0', '-12.99', '']) {
+        const d = dashboard({editExpenseId: '1', editExpenseAmount: amount, editExpenseCategory: '1'});
+        await d.context.saveEditExpense();
+        assert.equal(d.debts.length, 0);
+        assert.equal(d.alerts.length, 1);
+    }
+});
+
+test('keeps the exact amount submitted when editing a positive decimal expense', async () => {
+    const d = dashboard({editExpenseId: '1', editExpenseAmount: '12.99', editExpenseCategory: '1'});
+    await d.context.saveEditExpense();
+    assert.equal(d.debts.length, 1);
+    assert.equal(d.debts[0].amount, 12.99);
 });

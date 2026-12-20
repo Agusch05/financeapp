@@ -736,9 +736,14 @@
         // Function to save edited expense
         async function saveEditExpense() {
             const id = document.getElementById('editExpenseId').value;
+            const amount = Number(document.getElementById('editExpenseAmount').value);
+            if (!Number.isFinite(amount) || amount <= 0) {
+                alert('Please enter a positive amount');
+                return;
+            }
             const expense = {
                 id: parseInt(id),
-                amount: parseFloat(document.getElementById('editExpenseAmount').value),
+                amount,
                 date: document.getElementById('editExpenseDate').value,
                 description: document.getElementById('editExpenseDescription').value,
                 category: { id: parseInt(document.getElementById('editExpenseCategory').value) }
@@ -774,7 +779,7 @@
             const date = document.getElementById('expenseDate').value;
             const description = document.getElementById('expenseDescription').value;
             
-            if (!amount || amount <= 0) {
+            if (!Number.isFinite(amount) || amount <= 0) {
                 alert('Please enter a valid amount');
                 return;
             }
@@ -820,7 +825,7 @@
             const source = document.getElementById('incomeSource').value;
             const date = document.getElementById('incomeDate').value;
             
-            if (!amount || amount <= 0) {
+            if (!Number.isFinite(amount) || amount <= 0) {
                 showToast('Please enter a valid amount', 'warning');
                 return;
             }

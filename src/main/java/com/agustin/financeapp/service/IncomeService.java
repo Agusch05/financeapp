@@ -26,6 +26,7 @@ public class IncomeService {
     }
     
     public Income addIncome(Income income) {
+        TransactionAmount.requirePositive(income.getAmount());
         income.setId(null);
         income.setUser(users.current());
         return incomeRepository.save(income);

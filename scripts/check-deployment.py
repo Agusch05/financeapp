@@ -9,7 +9,7 @@ base = 'http://localhost:8080'
 def client():
     return request.build_opener(request.HTTPCookieProcessor(CookieJar()))
 
-def call(browser, path, data=None, *, form=False, expected=200):
+def call(browser, path, data=None, *, form=False, method=None, expected=200):
     headers = {}
     body = None
     if data is not None:
@@ -21,7 +21,7 @@ def call(browser, path, data=None, *, form=False, expected=200):
             headers['Content-Type'] = 'application/json'
             body = json.dumps(data).encode()
     try:
-        response = browser.open(request.Request(base + path, body, headers))
+        response = browser.open(request.Request(base + path, body, headers, method=method))
     except error.HTTPError as exc:
         response = exc
     with response:
@@ -43,9 +43,20 @@ call(client(), '/incomes', expected=401)
 alice = account('alice', first)
 bob = account('bob', first)
 if first:
-    call(alice, '/incomes', {'source': 'CI fixture', 'amount': 12, 'date': '2026-01-01'})
+    for bad in (0, -12):
+        call(alice, '/incomes', {'amount': bad, 'source': 'Rejected', 'date': '2026-01-01'}, expected=400)
+        call(alice, '/expenses', {'amount': bad, 'date': '2026-01-01'}, expected=400)
+    expense = call(alice, '/expenses', {'amount': 2.75, 'date': '2026-01-01'})
+    path = f"/expenses/{expense['id']}"
+    for bad in (0, -12):
+        call(alice, path, {'amount': bad, 'date': '2026-01-01'}, method='PUT', expected=400)
+    assert call(alice, path)['amount'] == 2.75
+    assert call(alice, path, {'amount': 3.20, 'date': '2026-01-01'}, method='PUT')['amount'] == 3.20
+    call(alice, '/incomes', {'source': 'CI fixture', 'amount': 12.75, 'date': '2026-01-01'})
 assert [i['source'] for i in call(alice, '/incomes')] == ['CI fixture']
 assert call(bob, '/incomes') == []
+assert [expense['amount'] for expense in call(alice, '/expenses')] == [3.20]
+assert call(bob, '/expenses') == []
 
 
 def cents(amount):
