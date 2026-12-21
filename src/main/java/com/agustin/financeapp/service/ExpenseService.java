@@ -1,5 +1,6 @@
 package com.agustin.financeapp.service;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -18,10 +19,12 @@ public class ExpenseService {
     private final ExpenseRepository expenseRepository;
 
     private final UserService users;
+    private final Clock clock;
 
-    public ExpenseService(UserService users, ExpenseRepository expenseRepository, com.agustin.financeapp.repository.CategoryRepository categories) {
+    public ExpenseService(UserService users, ExpenseRepository expenseRepository, com.agustin.financeapp.repository.CategoryRepository categories, Clock clock) {
         this.categories = categories;
         this.users = users;
+        this.clock = clock;
         this.expenseRepository = expenseRepository;
     }
 
@@ -70,7 +73,7 @@ public class ExpenseService {
         expenseRepository.delete(requireOwned(id));
     }
     public List<Expense> getCurrentExpenses() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         return expenseRepository.findAllByUserId(users.current().getId()).stream()
             .filter(e -> e.getDate() == null || !e.getDate().isAfter(today))
             .collect(Collectors.toList());

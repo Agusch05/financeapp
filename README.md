@@ -22,6 +22,8 @@ bash mvnw clean verify
 
 En Windows, el equivalente es `mvnw.cmd clean verify` en CMD. El pipeline [Verify deployment](.github/workflows/verify-deployment.yml) usa Docker y un PostgreSQL descartable; comprueba que dos cuentas estén aisladas y que sus registros persistan tras un reinicio.
 
+Las fechas de pago y los recordatorios del servidor usan `America/Montevideo` por defecto, independientemente de la zona del contenedor. Para otra instalación, se puede configurar `FINANCEAPP_TIME_ZONE` con una zona IANA válida (por ejemplo, `Europe/Madrid`). Esto no modifica fechas ya guardadas. Los formularios siguen tomando el día local del navegador.
+
 Para las pruebas del dashboard y de la agenda de Perfil, con Node.js 22 o posterior: `node --test src/test/js/*.test.cjs`. Usan datos sintéticos y no precisan levantar la app.
 
 ## Entender el despliegue con Render y Neon

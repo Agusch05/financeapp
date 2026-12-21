@@ -1,5 +1,6 @@
 package com.agustin.financeapp.service;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -24,9 +25,11 @@ public class DebtService {
     private final PaymentRepository paymentRepository;
     
     private final UserService users;
+    private final Clock clock;
 
-    public DebtService(UserService users, DebtRepository debtRepository, PaymentRepository paymentRepository) {
+    public DebtService(UserService users, DebtRepository debtRepository, PaymentRepository paymentRepository, Clock clock) {
         this.users = users;
+        this.clock = clock;
         this.debtRepository = debtRepository;
         this.paymentRepository = paymentRepository;
     }
@@ -82,10 +85,11 @@ public class DebtService {
         
         int monthNumber = debt.getTotalMonths() - debt.getRemainingMonths() + 1;
         
+        LocalDate paymentDate = LocalDate.now(clock);
         Double nextAmount = debt.getNextInstallmentAmount();
         Payment payment = new Payment(
             nextAmount != null ? nextAmount : debt.getMonthlyPayment(),
-            LocalDate.now(),
+            paymentDate,
             monthNumber,
             debt
         );
@@ -94,7 +98,7 @@ public class DebtService {
         debt.processPayment();
         
         if (!debt.isActive()) {
-            debt.setEndDate(LocalDate.now());
+            debt.setEndDate(paymentDate);
         }
         
         return debtRepository.save(debt);
@@ -105,7 +109,7 @@ public class DebtService {
     }
     
     public List<Debt> getDebtsWithReminder() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         LocalDate reminderDate = today.plusDays(7);
         
         return debtRepository.findAllByUserId(users.current().getId()).stream()
